@@ -1,0 +1,44 @@
+dimension: competition
+version: v1
+scale: 0-5
+anchors:
+  0: Dominant incumbents cover the workflow and customers face high switching barriers.
+  1: Many strong direct alternatives cover the same user and workflow.
+  2: Several established alternatives compete with room in a narrow segment.
+  3: Some direct alternatives exist with gaps in reach or execution.
+  4: Few weak direct alternatives and modest switching barriers.
+  5: Evidence of a credible search finds little direct competition or lock-in.
+example:
+  score: 2
+  reason: Three established calendars cover clubs but lack campus-specific integrations.
+worked_examples:
+- input: Two incumbents cover every requirement and buyers face costly data migration
+    plus annual contracts.
+  expected:
+    score: 0
+    reason: Dominant incumbents cover the workflow and customers face high switching
+      barriers.
+- input: A comparison finds seven mature systems doing this job for the same customers.
+  expected:
+    score: 1
+    reason: Many strong direct alternatives cover the same user and workflow.
+- input: Three common tools serve large teams. Several small teams describe a segment
+    the tools serve poorly.
+  expected:
+    score: 2
+    reason: Several established alternatives compete with room in a narrow segment.
+- input: Two competing services fit the customer group but each lacks important mobile
+    support.
+  expected:
+    score: 3
+    reason: Some direct alternatives exist with gaps in reach or execution.
+- input: Only one partial substitute appears in the market scan, and users can migrate
+    their data cheaply.
+  expected:
+    score: 4
+    reason: Few weak direct alternatives and modest switching barriers.
+- input: A catalog search and prospective-user interviews find no direct tool. Current
+    users work in portable spreadsheets.
+  expected:
+    score: 5
+    reason: Evidence of a credible search finds little direct competition or lock-in.

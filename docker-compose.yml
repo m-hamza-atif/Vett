@@ -1,0 +1,146 @@
+name: vett
+
+x-ollama: &ollama
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
+
+x-health: &health
+  test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+  interval: 15s
+  timeout: 3s
+  retries: 4
+
+services:
+  scouts-tools:
+    build:
+      context: .
+      dockerfile: services/scouts_tools/Dockerfile
+    image: vett-scouts:${VETT_IMAGE_TAG:-local}
+    environment:
+      KB_URL: http://kb-analyst:8000
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+    ports: ["127.0.0.1:${VETT_SCOUTS_PORT:-8010}:8000"]
+    healthcheck: *health
+
+  kb-analyst:
+    build:
+      context: .
+      dockerfile: services/kb_analyst/Dockerfile
+    image: vett-kb:${VETT_IMAGE_TAG:-local}
+    environment:
+      <<: *ollama
+      CHROMA_PERSIST_DIR: /app/data/kb
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+    volumes:
+      - kb-data:/app/data
+    healthcheck: *health
+
+  scorer-verdict:
+    build:
+      context: .
+      dockerfile: services/scorer_verdict/Dockerfile
+    image: vett-scorer:${VETT_IMAGE_TAG:-local}
+    environment:
+      <<: *ollama
+      SCOUTS_URL: http://scouts-tools:8000
+      VERDICT_RULES_PATH: /app/config/verdict_rules.yaml
+    healthcheck: *health
+
+  agents-orch:
+    build:
+      context: .
+      dockerfile: services/agents_orch/Dockerfile
+    image: vett-agents:${VETT_IMAGE_TAG:-local}
+    environment:
+      <<: *ollama
+      KB_URL: http://kb-analyst:8000
+      SCORER_VERDICT_URL: http://scorer-verdict:8000
+      AGENTOPS_URL: http://agentops:8000
+      SCOUTS_URL: http://scouts-tools:8000
+      TRACE_BUFFER_PATH: /app/data/traces/fallback.jsonl
+    volumes:
+      - agent-traces:/app/data
+    healthcheck: *health
+
+  gateway-data:
+    profiles: [integration]
+    build:
+      context: .
+      dockerfile: services/gateway_data/Dockerfile
+    image: vett-gateway:${VETT_IMAGE_TAG:-local}
+    environment:
+      ORCHESTRATOR_URL: http://agents-orch:8000
+      SCORER_VERDICT_URL: http://scorer-verdict:8000
+      AGENTOPS_URL: http://agentops:8000
+      KB_URL: http://kb-analyst:8000
+      POSTGRES_DSN: ${VETT_POSTGRES_DSN:-}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-}
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      agents-orch: {condition: service_healthy}
+    healthcheck: *health
+
+  agentops:
+    profiles: [integration]
+    build:
+      context: .
+      dockerfile: services/agentops/Dockerfile
+    image: vett-agentops:${VETT_IMAGE_TAG:-local}
+    environment:
+      POSTGRES_DSN: ${VETT_POSTGRES_DSN:-}
+      KB_URL: http://kb-analyst:8000
+      TRACE_DIR: /app/data/traces
+    volumes:
+      - ops-traces:/app/data
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck: *health
+
+  ui:
+    profiles: [integration]
+    build:
+      context: .
+      dockerfile: services/ui/Dockerfile
+    image: vett-ui:${VETT_IMAGE_TAG:-local}
+    environment:
+      GATEWAY_URL: http://gateway-data:8000
+    depends_on:
+      gateway-data: {condition: service_healthy}
+    ports: ["127.0.0.1:${VETT_UI_PORT:-8501}:8501"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/health', timeout=2)"]
+
+  postgres:
+    profiles: [integration]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: vett
+      POSTGRES_USER: vett
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "vett", "-d", "vett"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    profiles: [integration]
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  kb-data:
+  agent-traces:
+  ops-traces:
+  postgres-data:

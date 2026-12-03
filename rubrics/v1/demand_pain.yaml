@@ -1,0 +1,41 @@
+dimension: demand_pain
+version: v1
+scale: 0-5
+anchors:
+  0: Credible evidence contradicts demand.
+  1: A single weak signal suggests a minor inconvenience.
+  2: Multiple weak signals or one concrete costly case.
+  3: Independent users describe a recurring problem.
+  4: Recurring problems span platforms and users invest in workarounds.
+  5: Many independent users report recurring severe pain and measurable costs.
+example:
+  score: 3
+  reason: Two independent club leads report monthly scheduling conflicts.
+worked_examples:
+- input: Five clinics report their current handoff works well and usage logs show
+    no missed steps.
+  expected:
+    score: 0
+    reason: Credible evidence contradicts demand.
+- input: One organizer mentions a weekly reminder is mildly annoying.
+  expected:
+    score: 1
+    reason: A single weak signal suggests a minor inconvenience.
+- input: One bakery lost a morning re-entering a corrupted order list.
+  expected:
+    score: 2
+    reason: Multiple weak signals or one concrete costly case.
+- input: Three libraries independently report monthly duplicate room reservations.
+  expected:
+    score: 3
+    reason: Independent users describe a recurring problem.
+- input: Forum posts and separate customer interviews report the same recurring outage.
+    Teams pay for monitoring and maintain fallback scripts.
+  expected:
+    score: 4
+    reason: Recurring problems span platforms and users invest in workarounds.
+- input: Nine unrelated teams on three platforms recorded weekly failures costing
+    multiple staff hours apiece.
+  expected:
+    score: 5
+    reason: Many independent users report recurring severe pain and measurable costs.

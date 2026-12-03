@@ -1,0 +1,42 @@
+dimension: feasibility
+version: v1
+scale: 0-5
+anchors:
+  0: Essential resources are unavailable or the scope cannot fit.
+  1: Large hours deficit or essential prerequisites missing.
+  2: Significant scope cuts or unproven dependencies needed.
+  3: Core scope fits estimated hours with limited margin.
+  4: Skills and resources cover core work with testing time.
+  5: Scope fits with margin and all essential dependencies are proven.
+example:
+  score: 4
+  reason: A calendar prototype fits 48 hours including testing with existing skills.
+worked_examples:
+- input: The core prototype requires lab equipment the student cannot access.
+  expected:
+    score: 0
+    reason: Essential resources are unavailable or the scope cannot fit.
+- input: The available hours cover less than half the estimate and the team lacks
+    a required integration skill.
+  expected:
+    score: 1
+    reason: Large hours deficit or essential prerequisites missing.
+- input: The student can deliver a reduced prototype only after dropping major features
+    and proving a dependency.
+  expected:
+    score: 2
+    reason: Significant scope cuts or unproven dependencies needed.
+- input: The scoped build fits the student's hours with very little contingency.
+  expected:
+    score: 3
+    reason: Core scope fits estimated hours with limited margin.
+- input: The student knows the stack and has scheduled enough time to implement and
+    test the core scope.
+  expected:
+    score: 4
+    reason: Skills and resources cover core work with testing time.
+- input: All critical integrations ran on the available device and the workload estimate
+    leaves a clear reserve.
+  expected:
+    score: 5
+    reason: Scope fits with margin and all essential dependencies are proven.

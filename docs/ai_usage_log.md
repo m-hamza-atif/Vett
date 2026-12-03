@@ -1,0 +1,32 @@
+# AI usage log
+
+## Phase 0
+
+- Read the master and member 1 prompts, audited Windows and Ubuntu tooling, and verified Docker access to the Windows Ollama models. This established which tools could be reused.
+- In response to Hamza's setup follow-up, located the prior assignment's Kind binary and checked both project PDFs for Ollama requirements. Initialized Vett with Windows uv and locked the project development tools for reproducible checks. Added a blank environment template and ignored local credentials and generated files.
+- Installed and checksum-verified Kind v0.27.0 under the Git-ignored `.tools/` directory. Verified it could reach Docker Desktop from Ubuntu by listing clusters.
+
+## Phase 1
+
+- On Hamza's approval to proceed, implemented the Pydantic contracts, six scoring rubrics, and initial verdict configuration using the assignment's thresholds and weight presets.
+- Implemented the outbound client and three scouts, corrected wildcard robots.txt processing and compressed-response handling, and ran live ingestion into an offline replay snapshot. Used the public YC OSS directory mirror for the third source.
+- Added Chroma and SQLite hybrid search with lexical reranking, evidence identifiers, keyword niches, monthly trends and evidence-linked gap candidates. Drafted the 20-query retrieval gate and non-root images for the two services.
+- Ran the scouts twice and verified byte-identical replay output. Replaced draft benchmark targets absent from the snapshot with targets across the three sources and verified Recall@5 of 1.00 and MRR@5 of 0.95 against the full local index.
+
+## Phase 2 before training
+
+- Implemented and tested the deterministic rules with the assignment's 70.5-point worked example, the hard gates, confidence and floor boundaries, sensitivity, and score-change suggestions.
+- Added bounded Discover and Validate workflows, replay fixtures, SSE progress, human prompts, evidence checks and trace fallback. Kept Groq fallback on the scouts service to preserve the single external exit.
+- Used Windows Ollama to draft six rubric scores for each of 65 ideas. Split by idea into 312 training rows and 78 held-out rows. Verified disjoint IDs and exported a review sheet; all held-out scores await human review.
+- Wrote the GPU Colab notebook, QLoRA script, evaluation harness, and Hamza's manual guide. Built the non-root scorer and orchestrator images and smoke-tested live Ollama scoring, the allowed Groq fallback path, and SSE clarification.
+- Investigated Hamza's review-sheet concern and found the batch draft prompt exposed worked examples that the model copied into unrelated reasons. Removed the examples, redrafted with Ollama, and constrained the final labels to the supplied facts. Added clearly marked hypothetical findings for numeric exercises, separate examples for the train and review splits, and real-source-only abstention cases. Exported a single-line-per-case CSV with the same review columns.
+- Independently audited all 78 rows after Hamza's review. Corrected six rows whose score required stronger cross-platform evidence or whose practice finding left a conflict with the real product context. Cleared the six review flags for those edits and exported 72 unchanged human-approved labels for evaluation.
+- Fixed the Colab CUDA 13.0 mismatch by updating bitsandbytes and adding a CUDA quantization check. Hamza completed the 312-row T4 run and supplied the LoRA adapter and training screenshot.
+- Converted the adapter to GGUF, merged it into a separate copy of the existing Llama base, and imported the Q4_K_M model into Ollama. Compared the base, fine-tuned, and allowed Groq model on the same 72 rows. Retained the base local model as the default because the fine-tuned model had higher numeric MAE and lower citation validity on this set.
+
+## Phase 3 before partner integration
+
+- Built the Streamlit frontend and its gateway contract checks. Verified the UI image served its page and health endpoint as a non-root user. Verified it reports unavailable readiness while the gateway is absent.
+- Added a four-service Compose core and a full integration profile. Started the core in an isolated Compose project, replayed the bundled 1,774-card snapshot and verified retrieval through the container network. The retrieval gate again reported Recall@5 of 1.00 and MRR@5 of 0.95.
+- Added versioned files and worked examples for all six rubric dimensions. Prepared 20 separate calibration ideas, a tuning script, and a repeatable way to export the raw verdict input. The initial thresholds remain in effect while human idea labels are pending.
+- Prepared three decision records, the screenshot checklist, Huzaima’s integration handoff and a plain DOCX report draft. Marked verification results that depend on the partner services and the Kubernetes deployment as pending.

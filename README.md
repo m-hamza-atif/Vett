@@ -1,0 +1,61 @@
+# Vett
+
+Vett is a CS4032 semester project that helps students discover software ideas and validate them against evidence, their available time, and their learning goals.
+
+## Data and retrieval
+
+Use Python 3.12 with uv. Start Ollama on Windows with `nomic-embed-text` available. Copy `.env.example` to `.env` if you have not done so, and add the optional GitHub token there.
+
+```powershell
+uv sync --locked
+uv run --env-file .env python -m services.scouts_tools.src.ingest
+```
+
+The ingestion command writes `data/cards_snapshot.jsonl`. Set `KB_URL` to push cards to a running knowledge base, and use `--offline` to replay the existing snapshot.
+
+```powershell
+$env:OLLAMA_BASE_URL = 'http://127.0.0.1:11434'
+$env:CHROMA_PERSIST_DIR = 'data/kb'
+uv run uvicorn services.kb_analyst.src.app:app --port 8000
+```
+
+Build the images from the repository root with `docker build -f services/scouts_tools/Dockerfile -t vett-scouts .` and `docker build -f services/kb_analyst/Dockerfile -t vett-kb .`. Set `OLLAMA_BASE_URL=http://host.docker.internal:11434` for container access to Windows Ollama. The scouts image bundles the snapshot. Send `{"offline":true}` to `POST /ingest` to replay it into the service identified by `KB_URL`.
+
+## Retrieval evaluation
+
+The gate runs 20 known-item queries against the full snapshot through Ollama, Chroma, and SQLite. It requires Recall@5 of at least 0.80 and MRR@5 of at least 0.65. A dedicated local index saves embedding time on subsequent runs.
+
+The Phase 1 snapshot contains 1,774 cards across Hacker News (120), GitHub (304), and the YC directory mirror (1,350). The local run recorded Recall@5 of 1.00 and MRR@5 of 0.95.
+
+```powershell
+$env:OLLAMA_BASE_URL = 'http://127.0.0.1:11434'
+$env:VETT_EVAL_INDEX = 'data/kb/retrieval'
+uv run --locked pytest -q -s eval/retrieval
+```
+
+## Scoring and agent workflows
+
+- `scorer-verdict` serves `POST /score`, `POST /verdict`, and `POST /whatif`. Scoring uses Ollama and can fall back through `scouts-tools` to the configured Groq project. Verdicts use the Python engine and `config/verdict_rules.yaml`.
+- `agents-orch` starts Discover and Validate at `POST /workflows/discover` and `POST /workflows/validate`. Read progress from `GET /workflows/{run_id}/events`, send answers or approvals to `POST /workflows/resume/{run_id}`, and use `POST /workflows/challenge` for a completed idea. Discover requests approval for the higher budget when using the default profile request. Runs and SSE events are held in process pending gateway persistence.
+- Start the services with their documented URLs in `.env`. The agent records traces to `AGENTOPS_URL` or the fallback JSONL file specified by `TRACE_BUFFER_PATH`. The gateway can read finished verdicts from `GET /workflows/{run_id}`.
+- Run the offline verdict and replay tests with `uv run --locked pytest -q jobs/evaluation`.
+- Follow [COLAB.md](jobs/finetune/COLAB.md) for manual label review and QLoRA training.
+
+## Run with Docker Compose
+
+Start Windows Ollama before launching the services. From the repo root in PowerShell, start the core services and seed the KB with the bundled snapshot.
+
+```powershell
+docker compose up -d --build --wait
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8010/ingest -ContentType 'application/json' -Body '{"offline":true}' -TimeoutSec 360
+```
+
+After the gateway and AgentOps implementations are in place, set `POSTGRES_PASSWORD`, `VETT_POSTGRES_DSN` and `JWT_SECRET` in the local `.env`. Use a PostgreSQL DSN for the `vett` user and database at `postgres:5432` with the same password. The full stack becomes available at `http://127.0.0.1:8501` after the services start and the snapshot is seeded.
+
+```powershell
+docker compose --profile integration up -d --build --wait
+```
+
+The Streamlit service reads `GATEWAY_URL` at runtime and serves `/health` and `/ready` on port 8501. The [UI tests](jobs/evaluation/test_ui.py) exercise the gateway payloads. Verdict calibration uses [separate idea and profile cases](eval/calibration_ideas.jsonl) and human verdict labels. Run `uv run --locked python -m jobs.evaluation.tune_verdict` after saving the approved inputs to `eval/labelled_ideas.jsonl`.
+
+Sources include the official [Hacker News Firebase API](https://github.com/HackerNews/API), [GitHub REST repository search](https://docs.github.com/en/rest/search/search#search-repositories), and the [YC OSS public directory mirror](https://github.com/yc-oss/api).

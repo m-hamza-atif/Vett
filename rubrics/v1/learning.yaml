@@ -1,0 +1,43 @@
+dimension: learning
+version: v1
+scale: 0-5
+anchors:
+  0: No relevant skill or demonstrable artifact.
+  1: Mostly repetitive work with a weak demonstration.
+  2: One relevant skill practiced with limited ownership.
+  3: One target skill demonstrated by a working artifact.
+  4: Multiple target skills and a clear reproducible demonstration.
+  5: Substantial target skill growth and a polished measurable portfolio result.
+example:
+  score: 4
+  reason: A deployed app demonstrates API integration and tested conflict detection.
+worked_examples:
+- input: The student will repeat an existing setup with no target skills or demonstrable
+    output.
+  expected:
+    score: 0
+    reason: No relevant skill or demonstrable artifact.
+- input: The student will copy report values manually. The demo shows little of their
+    work.
+  expected:
+    score: 1
+    reason: Mostly repetitive work with a weak demonstration.
+- input: The student will practice SQL by editing supplied queries with limited responsibility.
+  expected:
+    score: 2
+    reason: One relevant skill practiced with limited ownership.
+- input: The student will build a working query feature that demonstrates their target
+    SQL skill.
+  expected:
+    score: 3
+    reason: One target skill demonstrated by a working artifact.
+- input: The student will design an API and data model and demonstrate both with reproducible
+    tests.
+  expected:
+    score: 4
+    reason: Multiple target skills and a clear reproducible demonstration.
+- input: The student will build several unfamiliar components and present a polished
+    demo with measured before-and-after results.
+  expected:
+    score: 5
+    reason: Substantial target skill growth and a polished measurable portfolio result.

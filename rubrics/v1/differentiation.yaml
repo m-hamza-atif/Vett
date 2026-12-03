@@ -1,0 +1,40 @@
+dimension: differentiation
+version: v1
+scale: 0-5
+anchors:
+  0: Same core features for the same customers.
+  1: Cosmetic changes to existing features.
+  2: A small feature improvement with unclear customer value.
+  3: A concrete unmet need for a named customer segment.
+  4: Evidence links a distinct workflow to reduced effort or cost.
+  5: Multiple sources validate an important gap with a measurable advantage.
+example:
+  score: 3
+  reason: Campus clubs need room availability and calendar conflicts in one workflow.
+worked_examples:
+- input: A comparison demonstrates the same core workflow for the same buyers.
+  expected:
+    score: 0
+    reason: Same core features for the same customers.
+- input: The only changes are a new color scheme and icon set.
+  expected:
+    score: 1
+    reason: Cosmetic changes to existing features.
+- input: A bulk export shortcut saves one click, and users are unsure it matters.
+  expected:
+    score: 2
+    reason: A small feature improvement with unclear customer value.
+- input: Volunteer clinics need offline intake. The reviewed intake products require
+    connectivity.
+  expected:
+    score: 3
+    reason: A concrete unmet need for a named customer segment.
+- input: A pilot measured a distinct offline workflow saving ten minutes per appointment.
+  expected:
+    score: 4
+    reason: Evidence links a distinct workflow to reduced effort or cost.
+- input: Three clinics independently confirmed an intake gap and measured sustained
+    time savings using the new workflow.
+  expected:
+    score: 5
+    reason: Multiple sources validate an important gap with a measurable advantage.

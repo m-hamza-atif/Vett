@@ -1,0 +1,8 @@
+version: v1
+dimensions:
+  demand_pain: v1/demand_pain.yaml
+  competition: v1/competition.yaml
+  differentiation: v1/differentiation.yaml
+  feasibility: v1/feasibility.yaml
+  risk: v1/risk.yaml
+  learning: v1/learning.yaml

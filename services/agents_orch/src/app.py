@@ -1,0 +1,151 @@
+import asyncio
+import json
+import os
+from pathlib import Path
+from threading import RLock
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
+
+from schemas import VerdictResult
+from schemas.workflows import Budget, ChallengeRequest, ResumeRequest, WorkflowRequest
+from .client import Services
+from .guardrails import safe_input
+from .workflow import BudgetExhausted, Run, Workflow
+
+app = FastAPI(title="Vett Agent Orchestrator")
+workflow = Workflow(Services(), Path(os.getenv("TRACE_BUFFER_PATH", "data/traces/fallback.jsonl")))
+runs: dict[str, Run] = {}
+index_lock = RLock()
+
+
+def retrieve(run_id: str) -> Run:
+    with index_lock:
+        if run_id not in runs:
+            raise HTTPException(404, "Run not found")
+        return runs[run_id]
+
+
+def checked(value: str) -> str:
+    try:
+        return safe_input(value)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready() -> dict[str, str]:
+    if any(not os.getenv(name) for name in ("KB_URL", "SCORER_VERDICT_URL", "OLLAMA_BASE_URL")):
+        raise HTTPException(503, "Workflow dependencies have missing URLs")
+    return {"status": "ready"}
+
+
+def start(mode: str, request: WorkflowRequest, tasks: BackgroundTasks) -> dict[str, str]:
+    checked(request.idea)
+    checked(request.niche)
+    for interest in request.profile.interests:
+        checked(interest)
+    run = Run(mode, request)
+    with index_lock:
+        runs[run.id] = run
+    workflow.emit(run, "queued")
+    tasks.add_task(workflow.execute, run)
+    return {"run_id": run.id}
+
+
+@app.post("/workflows/discover", status_code=202)
+def discover(request: WorkflowRequest, tasks: BackgroundTasks) -> dict[str, str]:
+    return start("discover", request, tasks)
+
+
+@app.post("/workflows/validate", status_code=202)
+def validate(request: WorkflowRequest, tasks: BackgroundTasks) -> dict[str, str]:
+    return start("validate", request, tasks)
+
+
+@app.get("/workflows/{run_id}")
+def status(run_id: str) -> dict[str, object]:
+    run = retrieve(run_id)
+    with run.lock:
+        return {
+            "run_id": run.id, "status": run.stage, "error": run.error,
+            "proposals": run.proposals, "verdicts": run.verdicts, "steps": run.steps,
+            "evidence_by_idea": {idea_id: item.evidence for idea_id, item in run.validations.items()},
+            "reserved_tokens": run.reserved_tokens, "reserved_cost_usd": round(run.reserved_cost, 5),
+            "tokens_in": run.tokens_in, "tokens_out": run.tokens_out,
+            "cost_usd": round(run.estimated_cost, 8),
+        }
+
+
+@app.get("/workflows/{run_id}/events")
+async def events(run_id: str, after: int = 0) -> StreamingResponse:
+    run = retrieve(run_id)
+
+    async def stream():
+        offset = max(0, after)
+        heartbeat = 0
+        while True:
+            with run.lock:
+                batch = run.events[offset:]
+                stage = run.stage
+            for event in batch:
+                offset += 1
+                yield f'id: {offset}\nevent: {event["event"]}\ndata: {json.dumps(event)}\n\n'
+            if stage in ("needs_answer", "needs_approval", "complete", "failed"):
+                return
+            heartbeat += 1
+            if heartbeat % 40 == 0:
+                yield ": keep-alive\n\n"
+            await asyncio.sleep(0.25)
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/workflows/{run_id}/verdict-input/{idea_id}")
+def verdict_input(run_id: str, idea_id: str) -> dict:
+    run = retrieve(run_id)
+    with run.lock:
+        if run.stage != "complete" or idea_id not in run.validations:
+            raise HTTPException(404, "Completed verdict input is unavailable")
+        return run.validations[idea_id].model_dump(mode="json")
+
+
+@app.post("/workflows/resume/{run_id}", status_code=202)
+def resume(run_id: str, data: ResumeRequest, tasks: BackgroundTasks) -> dict[str, str]:
+    run = retrieve(run_id)
+    with run.lock:
+        if run.stage == "needs_answer" and data.answer:
+            answer = checked(data.answer)
+            if not answer:
+                raise HTTPException(422, "Answer cannot be blank")
+            run.answer = answer
+        elif run.stage == "needs_approval" and data.approve is not None:
+            if not data.approve:
+                workflow.status(run, "failed", detail="Budget increase declined")
+                return {"run_id": run.id}
+            suggested = Budget.model_validate(run.events[-1]["requested_budget"])
+            run.request = run.request.model_copy(update={"budget": data.budget or suggested})
+        else:
+            raise HTTPException(409, "Run is not awaiting this response")
+        workflow.status(run, "queued")
+        tasks.add_task(workflow.execute, run)
+    return {"run_id": run.id}
+
+
+@app.post("/workflows/challenge")
+def challenge(request: ChallengeRequest) -> VerdictResult:
+    checked(request.claim)
+    run = retrieve(request.run_id)
+    with run.lock:
+        if run.stage != "complete" or request.idea_id not in run.validations:
+            raise HTTPException(409, "Idea has no completed validation")
+        try:
+            return workflow.challenge(run, request)
+        except BudgetExhausted as exc:
+            raise HTTPException(409, "Approved workflow budget exhausted") from exc
