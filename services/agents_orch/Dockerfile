@@ -4,7 +4,7 @@ WORKDIR /app
 COPY --from=uv /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    UV_LINK_MODE=copy uv sync --frozen --no-default-groups --no-install-project
+    UV_LINK_MODE=copy uv sync --frozen --no-default-groups --group retrieval-cache --no-install-project
 
 FROM python:3.12-slim
 RUN groupadd --gid 10001 vett && useradd --uid 10001 --gid vett --no-create-home vett \

@@ -47,6 +47,11 @@ def get_coverage() -> dict[str, object]:
     return coverage(store().cards())
 
 
+@app.get("/revision")
+def get_revision() -> dict[str, str]:
+    return {"revision": store().revision()}
+
+
 @app.get("/niches")
 def get_niches() -> list[dict[str, object]]:
     return niches(store().cards())

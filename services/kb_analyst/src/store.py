@@ -38,6 +38,8 @@ class KnowledgeBase:
         self.db.row_factory = sqlite3.Row
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS cards (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS catalog_revision (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT);
+            INSERT OR IGNORE INTO catalog_revision VALUES (1, lower(hex(randomblob(16))));
             CREATE VIRTUAL TABLE IF NOT EXISTS terms USING fts5(
                 evidence_id UNINDEXED, card_id UNINDEXED, text
             );
@@ -92,7 +94,13 @@ class KnowledgeBase:
                 self.db.execute("DELETE FROM terms WHERE card_id = ?", (card.id,))
                 self.db.execute("INSERT OR REPLACE INTO cards VALUES (?, ?)", (card.id, records[card.id]))
             self.db.executemany("INSERT INTO terms VALUES (?, ?, ?)", entries)
+            if changed:
+                self.db.execute("UPDATE catalog_revision SET token=lower(hex(randomblob(16))) WHERE id=1")
         return len(changed)
+
+    def revision(self) -> str:
+        with self.lock:
+            return str(self.db.execute("SELECT token FROM catalog_revision WHERE id=1").fetchone()["token"])
 
     def cards(self) -> list[IdeaCard]:
         with self.lock:

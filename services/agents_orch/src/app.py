@@ -3,8 +3,9 @@ import json
 import os
 from pathlib import Path
 from threading import RLock
+from uuid import UUID
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 
 from schemas import VerdictResult
@@ -14,7 +15,7 @@ from .guardrails import safe_input
 from .workflow import BudgetExhausted, Run, Workflow
 
 app = FastAPI(title="Vett Agent Orchestrator")
-workflow = Workflow(Services(), Path(os.getenv("TRACE_BUFFER_PATH", "data/traces/fallback.jsonl")))
+workflow = Workflow(Services(), Path(os.getenv("TRACE_BUFFER_PATH", "data/traces/fallback.jsonl")), record_context=True)
 runs: dict[str, Run] = {}
 index_lock = RLock()
 
@@ -26,10 +27,11 @@ def retrieve(run_id: str) -> Run:
         return runs[run_id]
 
 
-def checked(value: str) -> str:
+def checked(value: str, run: Run) -> str:
     try:
         return safe_input(value)
     except ValueError as exc:
+        workflow.decision(run, f"blocked-{UUID(bytes=os.urandom(16), version=4)}", "input_blocked", {})
         raise HTTPException(422, str(exc)) from exc
 
 
@@ -45,13 +47,18 @@ def ready() -> dict[str, str]:
     return {"status": "ready"}
 
 
-def start(mode: str, request: WorkflowRequest, tasks: BackgroundTasks) -> dict[str, str]:
-    checked(request.idea)
-    checked(request.niche)
+def start(mode: str, request: WorkflowRequest, tasks: BackgroundTasks, run_id: UUID | None = None) -> dict[str, str]:
+    run = Run(mode, request) if run_id is None else Run(mode, request, id=str(run_id))
+    checked(request.idea, run)
+    checked(request.niche, run)
     for interest in request.profile.interests:
-        checked(interest)
-    run = Run(mode, request)
+        checked(interest, run)
     with index_lock:
+        if run.id in runs:
+            existing = runs[run.id]
+            if existing.mode != mode or existing.request != request:
+                raise HTTPException(409, "Run ID already used")
+            return {"run_id": run.id}
         runs[run.id] = run
     workflow.emit(run, "queued")
     tasks.add_task(workflow.execute, run)
@@ -59,13 +66,15 @@ def start(mode: str, request: WorkflowRequest, tasks: BackgroundTasks) -> dict[s
 
 
 @app.post("/workflows/discover", status_code=202)
-def discover(request: WorkflowRequest, tasks: BackgroundTasks) -> dict[str, str]:
-    return start("discover", request, tasks)
+def discover(request: WorkflowRequest, tasks: BackgroundTasks,
+             x_vett_run_id: UUID | None = Header(default=None)) -> dict[str, str]:
+    return start("discover", request, tasks, x_vett_run_id)
 
 
 @app.post("/workflows/validate", status_code=202)
-def validate(request: WorkflowRequest, tasks: BackgroundTasks) -> dict[str, str]:
-    return start("validate", request, tasks)
+def validate(request: WorkflowRequest, tasks: BackgroundTasks,
+             x_vett_run_id: UUID | None = Header(default=None)) -> dict[str, str]:
+    return start("validate", request, tasks, x_vett_run_id)
 
 
 @app.get("/workflows/{run_id}")
@@ -121,7 +130,7 @@ def resume(run_id: str, data: ResumeRequest, tasks: BackgroundTasks) -> dict[str
     run = retrieve(run_id)
     with run.lock:
         if run.stage == "needs_answer" and data.answer:
-            answer = checked(data.answer)
+            answer = checked(data.answer, run)
             if not answer:
                 raise HTTPException(422, "Answer cannot be blank")
             run.answer = answer
@@ -140,12 +149,22 @@ def resume(run_id: str, data: ResumeRequest, tasks: BackgroundTasks) -> dict[str
 
 @app.post("/workflows/challenge")
 def challenge(request: ChallengeRequest) -> VerdictResult:
-    checked(request.claim)
     run = retrieve(request.run_id)
+    checked(request.claim, run)
     with run.lock:
         if run.stage != "complete" or request.idea_id not in run.validations:
             raise HTTPException(409, "Idea has no completed validation")
         try:
-            return workflow.challenge(run, request)
+            first = run.steps + 1
+            workflow.decision(run, f"challenge-context-{first}", "challenge_context",
+                              {"first_step": first, "request": request.model_dump(mode="json")})
+            result = workflow.challenge(run, request)
+            workflow.decision(run, f"challenge-finished-{first}", "challenge_finished",
+                              {"first_step": first, "last_step": run.steps},
+                              {"verdict": result.model_dump(mode="json")})
+            return result
         except BudgetExhausted as exc:
+            workflow.decision(run, f"challenge-finished-{first}", "challenge_finished",
+                              {"first_step": first, "last_step": run.steps},
+                              {"error": "BudgetExhausted"})
             raise HTTPException(409, "Approved workflow budget exhausted") from exc

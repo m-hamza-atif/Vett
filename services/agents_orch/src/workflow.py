@@ -2,6 +2,8 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from hashlib import sha256
+import os
 from pathlib import Path
 from threading import RLock
 from time import monotonic
@@ -12,9 +14,10 @@ from pydantic import BaseModel
 
 from schemas import Dimension, DimensionScore, EvidenceItem, TraceRecord, VerdictResult
 from schemas.scoring import ScoreRequest, VerdictRequest
+from schemas.telemetry import redact
 from schemas.usage import ModelUsage, usage
 from schemas.workflows import Budget, ChallengeRequest, Stage, WorkflowRequest
-from .client import Services
+from .client import PROMPT, Services
 from .guardrails import Claim, check, safe_evidence
 from .models import Critique, FeasibilityAssessment, Objection, Objections, Proposal, Proposals
 
@@ -56,10 +59,26 @@ class Run:
 
 
 class Workflow:
-    def __init__(self, services: Services, buffer: Path) -> None:
+    def __init__(self, services: Services, buffer: Path, *, record_context: bool = False) -> None:
         self.services = services
         self.buffer = buffer
+        self.record_context = record_context
         self.trace_lock = RLock()
+
+    def persist_trace(self, record: TraceRecord) -> None:
+        safe_record = TraceRecord.model_validate(redact(record.model_dump(mode="json")))
+        try:
+            self.services.trace(safe_record)
+        except Exception:
+            with self.trace_lock:
+                self.buffer.parent.mkdir(parents=True, exist_ok=True)
+                with self.buffer.open("a", encoding="utf-8") as stream:
+                    stream.write(safe_record.model_dump_json() + "\n")
+
+    def decision(self, run: Run, step: str, tool: str, payload: dict, output: dict | None = None) -> None:
+        if self.record_context:
+            self.persist_trace(TraceRecord(run_id=run.id, step_id=step, agent="Orchestrator", kind="decision",
+                                           tool=tool, input=payload, output=output, ts=datetime.now(UTC)))
 
     def emit(self, run: Run, event: str, **fields: object) -> None:
         with run.lock:
@@ -97,6 +116,7 @@ class Workflow:
             return result
         except Exception as exc:
             error = type(exc).__name__
+            output = observed.downstream_error
             raise
         finally:
             usage.reset(context)
@@ -112,20 +132,17 @@ class Workflow:
                 input=payload, output=output, latency_ms=(monotonic() - started) * 1000,
                 tokens_in=observed.tokens_in, tokens_out=observed.tokens_out, cost_usd=observed.cost_usd,
                 retries=observed.retries, model=observed.model,
-                error=error, ts=datetime.now(UTC),
+                error=error, cache_hit=observed.cache_hit, ts=datetime.now(UTC),
             )
-            try:
-                self.services.trace(record)
-            except Exception:
-                with self.trace_lock:
-                    self.buffer.parent.mkdir(parents=True, exist_ok=True)
-                    with self.buffer.open("a", encoding="utf-8") as stream:
-                        stream.write(record.model_dump_json() + "\n")
+            self.persist_trace(record)
 
     def retrieve(self, run: Run, query: str) -> list[EvidenceItem]:
         try:
-            return safe_evidence(self.call(run, "Knowledge Base", "search", {"query": query},
-                                           lambda: self.services.search(query)))
+            scoped_search = getattr(self.services, "search_for", None)
+            return safe_evidence(self.call(
+                run, "Knowledge Base", "search", {"query": query},
+                lambda: scoped_search(query, run.request) if scoped_search else self.services.search(query),
+            ))
         except BudgetExhausted:
             raise
         except Exception:
@@ -288,6 +305,12 @@ class Workflow:
         if budget.steps < minimum.steps or budget.tokens < minimum.tokens or budget.cost_usd + 1e-9 < minimum.cost_usd:
             self.status(run, "needs_approval", requested_budget=minimum.model_dump())
             return
+        self.decision(run, "workflow-context", "workflow_context", {
+            "mode": run.mode, "request": run.request.model_dump(mode="json"), "answer": run.answer,
+            "debate_prompt_sha256": sha256(PROMPT.encode()).hexdigest(),
+            "rubric_version": os.getenv("VETT_RUBRIC_VERSION", "v1"),
+            "ollama_model": os.getenv("OLLAMA_MODEL") or "llama3.2:3b",
+        })
         self.status(run, "running")
         try:
             if run.mode == "discover":
@@ -299,12 +322,19 @@ class Workflow:
                 idea = run.request.idea if run.answer is None else f"{run.request.idea}\n{run.answer}"
                 idea_id = run.request.idea_id or str(uuid5(NAMESPACE_URL, idea))
                 run.verdicts = [self.validate(run, idea, idea_id)]
+            self.decision(run, "workflow-finished", "workflow_finished", {"last_step": run.steps},
+                          {"status": "complete", "verdicts": serialize(run.verdicts),
+                           "proposals": serialize(run.proposals)})
             self.status(run, "complete", verdicts=serialize(run.verdicts), proposals=serialize(run.proposals))
         except BudgetExhausted:
             run.error = "Approved hard budget exhausted"
+            self.decision(run, "workflow-finished", "workflow_finished", {"last_step": run.steps},
+                          {"status": "failed", "error": run.error})
             self.status(run, "failed", detail=run.error)
         except Exception as exc:
             run.error = type(exc).__name__
+            self.decision(run, "workflow-finished", "workflow_finished", {"last_step": run.steps},
+                          {"status": "failed", "error": run.error})
             self.status(run, "failed", detail=run.error)
 
     def challenge(self, run: Run, request: ChallengeRequest) -> VerdictResult:

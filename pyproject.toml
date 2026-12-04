@@ -22,9 +22,12 @@ dev = [
 ui = [
     "streamlit>=1.68.0",
 ]
+data = ["psycopg[binary]>=3.2,<4"]
+gateway = ["pyjwt>=2.10,<3", "redis>=6,<8"]
+retrieval-cache = ["redis>=6,<8"]
 
 [tool.uv]
-default-groups = ["dev", "kb", "scouts", "ui"]
+default-groups = ["dev", "kb", "scouts", "ui", "data", "gateway", "retrieval-cache"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

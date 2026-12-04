@@ -9,6 +9,8 @@ class ModelUsage:
     cost_usd: float = 0
     retries: int = 0
     model: str | None = None
+    cache_hit: bool = False
+    downstream_error: dict[str, object] | None = None
 
     def headers(self) -> dict[str, str]:
         return {"X-Vett-Tokens-In": str(self.tokens_in), "X-Vett-Tokens-Out": str(self.tokens_out),
