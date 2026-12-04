@@ -6,6 +6,7 @@ import httpx
 from yaml import safe_load
 
 from schemas import DimensionScore
+from schemas.passages import relevant_passage
 from schemas.scoring import DIMENSIONS, ScoreDraft, ScoreRequest
 from schemas.usage import capture, usage
 
@@ -39,7 +40,9 @@ def scoring_messages(request: ScoreRequest) -> list[dict[str, str]]:
     data = request.model_dump(mode="json")
     data["idea"] = data["idea"][:1200]
     data["evidence"] = [
-        {"evidence_id": item.evidence_id, "quote": item.quote[:350], "source": item.source}
+        {"evidence_id": item.evidence_id,
+         "quote": relevant_passage(item.quote, request.idea[:1200] + " " + request.dimension, 350),
+         "source": item.source}
         for item in request.evidence[:8]
     ]
     data["profile"]["skills"] = [value[:100] for value in data["profile"]["skills"][:10]]

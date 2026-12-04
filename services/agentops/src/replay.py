@@ -13,7 +13,7 @@ from schemas import DimensionScore, EvidenceItem, TraceRecord, VerdictResult
 from schemas.scoring import ScoreRequest, VerdictRequest
 from schemas.telemetry import redact
 from schemas.workflows import ChallengeRequest, WorkflowRequest
-from services.agents_orch.src.client import PROMPT, Services
+from services.agents_orch.src.client import CRITIC_PROMPT, PROMPT, Services
 from services.agents_orch.src.workflow import SCORERS, Run, Workflow, serialize
 from services.scorer_verdict.src.engine import Rules, decide, load_rules
 
@@ -106,9 +106,14 @@ def replay(records: list[TraceRecord], rules_path: Path | None = None) -> dict[s
         "verdict_versions": [recorded["versions"] for row in records if row.tool == "verdict" and row.output
                              and isinstance(recorded := row.output.get("result"), dict) and "versions" in recorded],
     }
+    critic_version = context.input.get("critic_prompt_sha256")
+    if critic_version is not None:
+        versions["critic_prompt_sha256"] = critic_version
     issues: list[str] = []
     if versions["debate_prompt_sha256"] != sha256(PROMPT.encode()).hexdigest():
         issues.append("Recorded debate prompt differs from this deployment")
+    if critic_version is not None and critic_version != sha256(CRITIC_PROMPT.encode()).hexdigest():
+        issues.append("Recorded Critic prompt differs from this deployment")
     steps: list[str] = []
     challenge_results: list[dict] = []
     tables = {int(row.step_id): row for row in records if row.step_id.isascii() and row.step_id.isdecimal()}
@@ -128,7 +133,7 @@ def replay(records: list[TraceRecord], rules_path: Path | None = None) -> dict[s
             if missing:
                 issues.append("Missing trace steps: " + ", ".join(map(str, sorted(missing))))
             service = RecordedServices([row for step, row in tables.items() if first <= step <= last], rules)
-            return service, Workflow(service, Path("."))
+            return service, Workflow(service, Path("."), legacy_role_payloads=critic_version is None)
 
         end = int(str(finished.input["last_step"]))
         service, workflow = replay_segment(1, end)

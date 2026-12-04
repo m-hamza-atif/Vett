@@ -26,7 +26,7 @@ def cached_search(services, query: str, workflow: WorkflowRequest) -> list[Evide
         return services.search(query)
     identity = [workflow.profile.model_dump(mode="json"), workflow.profile_version,
                 os.getenv("VETT_RUBRIC_VERSION", "v1"), os.getenv("VETT_CACHE_REVISION", "1"),
-                os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text"), revision, query[:2000], 12]
+                os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text"), revision, "focused-query-v2", query[:2000], 12]
     key = "vett:retrieval:" + hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     with Redis.from_url(url, socket_timeout=1, socket_connect_timeout=1) as cache:
         try:

@@ -9,22 +9,23 @@ from typing import Any
 from uuid import UUID
 
 from schemas import EvidenceItem, VerdictResult
+from schemas.passages import relevant_passage
 from schemas.scoring import DIMENSIONS, ScoreRequest
 from scripts.member2.verify_phase2 import Smoke, write
 
 ARTIFACTS = Path(".artifacts/member2")
 ORIGINAL = ARTIFACTS / "results/phase2-verify-4a420599/score-requests-original.jsonl"
 IDEA = (
-    "Build a local Python CSV reconciliation and workbook error-checking CLI for student finance clubs. "
-    "Compare two existing export files and report duplicate member IDs, missing values, invalid dates and total "
-    "mismatches before manual import. Two students can implement and test it in six weeks with synthetic CSVs. "
-    "There is no account, cloud upload, personal financial data, Excel add-in or AI model."
+    "Build a local CSV reconciliation and workbook error-checking prototype for private-credit operations analysts. "
+    "Compare loan servicing and fund accounting exports to flag unmatched balances and duplicate transactions. "
+    "Two students will build a Python CLI and automated tests for CSV parsing and reconciliation in six weeks. "
+    "Use only synthetic CSV files, with no accounts, cloud uploads, or live borrower records."
 )
 NICHE = "manual conference attendee follow-up using event notes, email and spreadsheets"
 SECOND_IDEA = (
-    "Build a local Python bulk review tool for conference volunteers to reconcile attendee names and follow-up "
-    "statuses across two synthetic spreadsheets. Report unmatched records and duplicate contacts and write a checked "
-    "CSV for manual review. Use no contact enrichment, email sending, cloud upload or actual attendee data."
+    "Build a local conference attendee follow-up tool for B2B event teams who manually search notes and spreadsheets "
+    "for people to contact. Reconcile two synthetic CSV exports and show unmatched records and follow-up statuses. "
+    "Implement a Python CLI and test suite in six weeks. Use no live contacts, email sending or cloud upload."
 )
 
 
@@ -133,9 +134,13 @@ services.http.close()
                                                                  r"reconcil\w+ spreadsheets", item.quote, re.I)), None)
             if match is None:
                 continue
-            excerpt = match.quote[:350].strip()
-            challenge = {"run_id": verdict.run_id, "dimension": "competition",
-                         "claim": f"Does the competition score account for this documented overlap? {excerpt}"}
+            excerpt = relevant_passage(match.quote, "reconcile accounting loan balances spreadsheets workbook", 350)
+            challenge = {
+                "run_id": verdict.run_id,
+                "dimension": "competition",
+                "claim": f"The competition score understates an existing product's overlap with reconciliation. "
+                         f"The source describes the overlap here: {excerpt}",
+            }
             after = self.api("POST", f"/ideas/{verdict.idea_id}/challenge", json=challenge, timeout=435)
             self.record("challenge", {"status": "PASS" if after["version"] > verdict.version else "NO ADVANCE",
                                       "evidence_id": match.evidence_id, "before_version": verdict.version,
@@ -163,7 +168,7 @@ services.http.close()
                   "live_retrieval_cache_hit": any(row["tool"] == "search" and row["cache_hit"] for row in search),
                   "scorer_failures": statuses}
         self.record("acceptance", result)
-        return 0 if (result["validate_six_scores"] and result["discover_proposals"]
+        return 0 if (result["validate_six_scores"] and result["discover_proposals"] and result["challenge"] == "PASS"
                      and result["comparison"] == "PASS" and result["live_retrieval_cache_hit"]) else 2
 
 

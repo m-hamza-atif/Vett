@@ -17,7 +17,7 @@ from schemas.scoring import ScoreRequest, VerdictRequest
 from schemas.telemetry import redact
 from schemas.usage import ModelUsage, usage
 from schemas.workflows import Budget, ChallengeRequest, Stage, WorkflowRequest
-from .client import PROMPT, Services
+from .client import CRITIC_PROMPT, PROMPT, Services
 from .guardrails import Claim, check, safe_evidence
 from .models import Critique, FeasibilityAssessment, Objection, Objections, Proposal, Proposals
 
@@ -59,10 +59,12 @@ class Run:
 
 
 class Workflow:
-    def __init__(self, services: Services, buffer: Path, *, record_context: bool = False) -> None:
+    def __init__(self, services: Services, buffer: Path, *, record_context: bool = False,
+                 legacy_role_payloads: bool = False) -> None:
         self.services = services
         self.buffer = buffer
         self.record_context = record_context
+        self.legacy_role_payloads = legacy_role_payloads
         self.trace_lock = RLock()
 
     def persist_trace(self, record: TraceRecord) -> None:
@@ -153,19 +155,27 @@ class Workflow:
         return self.call(run, role, "ollama", payload,
                          lambda: self.services.model(role, payload, result_type), tokens=5000)
 
-    def review(self, run: Run, idea: str, claim: Claim, evidence: list[EvidenceItem]) -> bool:
+    def review(self, run: Run, idea: str, claim: Claim, evidence: list[EvidenceItem],
+               *, extractive_gap: bool = False) -> bool:
         if not check(claim, evidence):
             return False
         items = [item.model_copy(update={"quote": claim.quote}) for item in evidence
                  if item.evidence_id == claim.evidence_id]
         payload = {"idea": idea, "claim": claim.model_dump(mode="json"), "evidence": serialize(items),
-                   "task": "Does the exact quotation substantiate this factual claim about the idea?"}
+                   "task": "Does the exact quotation substantiate the factual claim? For a gap, verify the existing "
+                           "problem or manual workflow described in the claim, not whether the proposed solution works."}
+        if self.legacy_role_payloads:
+            payload["task"] = "Does the exact quotation substantiate this factual claim about the idea?"
         try:
-            return self.model(run, "Critic", payload, Critique).supported
+            supported = self.model(run, "Critic", payload, Critique).supported
         except BudgetExhausted:
             raise
         except Exception:
             return False
+        # A gap stated as the source's verbatim description adds no factual claims
+        # for the semantic check to infer. The citation was checked above.
+        return supported or (extractive_gap and not self.legacy_role_payloads
+                             and claim.statement.strip() == claim.quote.strip())
 
     def discover(self, run: Run) -> list[Proposal]:
         question = run.request.niche or " ".join(run.request.profile.interests) or "student software projects"
@@ -176,14 +186,22 @@ class Workflow:
         shortlist = [{key: niche[key] for key in ("niche", "trend", "cards") if key in niche}
                      for niche in trends if niche.get("gaps")][:6]
         payload = {"niche": question, "profile": serialize(run.request.profile), "niches": shortlist,
+                   "task": "Propose a scoped idea that addresses a concrete, quoted problem or manual task. "
+                           "The gap statement must describe what is already happening. Cite the exact excerpt "
+                           "describing that difficulty, not generic benefits or marketing language.",
                    "evidence": serialize(evidence)}
+        if self.legacy_role_payloads:
+            payload.pop("task")
         proposals = self.model(run, "Ideator", payload, Proposals).ideas
         proposals = [proposal for proposal in proposals if check(proposal.gap, evidence)]
         for round_number in range(1, 4):
             if not proposals:
                 break
             gap_payload = {**payload, "ideas": serialize(proposals), "round": round_number,
-                           "task": "Refine candidates using the supplied evidence and retain their supported gaps."}
+                           "task": "Refine the candidates. Preserve exact supporting quotes about the existing "
+                                   "manual task or problem. Do not replace those quotes with general benefits."}
+            if self.legacy_role_payloads:
+                gap_payload["task"] = "Refine candidates using the supplied evidence and retain their supported gaps."
             refined = self.model(run, "Gap Analyst", gap_payload, Proposals).ideas
             proposals = [proposal for proposal in refined if check(proposal.gap, evidence)]
             kept = []
@@ -197,7 +215,8 @@ class Workflow:
                 proposals = kept
                 break
             proposals = kept
-        return [item for item in proposals[:2] if self.review(run, item.description, item.gap, evidence)]
+        return [item for item in proposals[:2]
+                if self.review(run, item.description, item.gap, evidence, extractive_gap=True)]
 
     def niches(self, run: Run) -> list[dict]:
         try:
@@ -207,9 +226,19 @@ class Workflow:
         except Exception:
             return []
 
-    def skeptic(self, run: Run, idea: str, evidence: list[EvidenceItem]) -> list[Objection]:
+    def skeptic(self, run: Run, idea: str, evidence: list[EvidenceItem],
+                challenge: ChallengeRequest | None = None) -> list[Objection]:
+        payload = {"idea": idea, "evidence": serialize(evidence)}
+        if challenge and self.legacy_role_payloads:
+            payload["idea"] = idea + "\nChallenge this claim: " + challenge.claim
+        elif challenge:
+            payload.update(dimension=challenge.dimension, challenged_claim=challenge.claim,
+                           task="Test that specific claim and return objections only in the requested dimension. "
+                                "In the objection statement, describe the fact the excerpt establishes. "
+                                "Do not repeat the student's claim. Cite the shortest exact excerpt showing the "
+                                "limitation. Return no objections if the excerpt does not support one.")
         try:
-            return self.model(run, "Skeptic", {"idea": idea, "evidence": serialize(evidence)}, Objections).objections
+            return self.model(run, "Skeptic", payload, Objections).objections
         except BudgetExhausted:
             raise
         except Exception:
@@ -308,6 +337,7 @@ class Workflow:
         self.decision(run, "workflow-context", "workflow_context", {
             "mode": run.mode, "request": run.request.model_dump(mode="json"), "answer": run.answer,
             "debate_prompt_sha256": sha256(PROMPT.encode()).hexdigest(),
+            "critic_prompt_sha256": sha256(CRITIC_PROMPT.encode()).hexdigest(),
             "rubric_version": os.getenv("VETT_RUBRIC_VERSION", "v1"),
             "ollama_model": os.getenv("OLLAMA_MODEL") or "llama3.2:3b",
         })
@@ -344,7 +374,7 @@ class Workflow:
         idea = ideas.get(request.idea_id) or "\n".join(filter(None, (run.request.idea, run.answer)))
         existing = run.accepted_objections[request.idea_id]
         seen = {(item.dimension, item.claim.evidence_id, item.claim.quote) for item in existing}
-        candidates = self.skeptic(run, idea + "\nChallenge this claim: " + request.claim, previous.evidence)
+        candidates = self.skeptic(run, idea, previous.evidence, request)
         supported = [item for item in candidates[:4] if item.dimension == request.dimension
                      and (item.dimension, item.claim.evidence_id, item.claim.quote) not in seen
                      and self.review(run, idea, item.claim, previous.evidence)]
