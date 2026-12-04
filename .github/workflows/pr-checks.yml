@@ -35,7 +35,10 @@ jobs:
     timeout-minutes: 30
     env:
       OLLAMA_BASE_URL: http://127.0.0.1:11434
+      OLLAMA_IMAGE: ollama/ollama:0.32.4@sha256:0ab10b9b9dc5f50d30dc61aec25e3316822ca22cf0f27d4e98d74cc7dedd7c80
+      OLLAMA_EXPECTED_VERSION: '0.32.4'
       OLLAMA_EMBED_MODEL: nomic-embed-text
+      OLLAMA_EMBED_DIGEST: 0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f
       VETT_RETRIEVAL_MIN_RECALL: '1.000'
       VETT_RETRIEVAL_MIN_MRR: '0.950'
     steps:
@@ -51,9 +54,41 @@ jobs:
         run: uv run --locked pytest -q jobs/evaluation --junitxml=.artifacts/ci/evaluation.xml
       - name: Start Ollama and provision the embedding model
         run: |
-          docker run --detach --name vett-ollama --publish 127.0.0.1:11434:11434 ollama/ollama:0.13.1
+          docker run --detach --name vett-ollama --publish 127.0.0.1:11434:11434 "$OLLAMA_IMAGE"
           curl --fail --silent --show-error --output /dev/null --retry 15 --retry-all-errors --retry-delay 2 --retry-max-time 45 --max-time 5 "$OLLAMA_BASE_URL/api/tags"
           docker exec vett-ollama ollama pull "$OLLAMA_EMBED_MODEL"
+          uv run --locked --no-sync python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import platform
+          import sqlite3
+          from urllib.request import urlopen
+
+          def read(endpoint):
+              with urlopen(os.environ["OLLAMA_BASE_URL"] + endpoint, timeout=10) as response:
+                  return json.load(response)
+
+          version = read("/api/version")["version"]
+          tag = os.environ["OLLAMA_EMBED_MODEL"] + ":latest"
+          model = next((item for item in read("/api/tags")["models"] if item["name"] == tag), {})
+          metadata = {
+              "ollama_version": version,
+              "ollama_image": os.environ["OLLAMA_IMAGE"],
+              "model": tag,
+              "model_digest": model.get("digest"),
+              "python": platform.python_version(),
+              "sqlite": sqlite3.sqlite_version,
+          }
+          artifact = Path(".artifacts/ci/retrieval-runtime.json")
+          artifact.parent.mkdir(parents=True, exist_ok=True)
+          artifact.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(metadata))
+          if version != os.environ["OLLAMA_EXPECTED_VERSION"]:
+              raise SystemExit(f"Unexpected Ollama version: {version}")
+          if metadata["model_digest"] != os.environ["OLLAMA_EMBED_DIGEST"]:
+              raise SystemExit(f"Unexpected or missing embedding model digest for {tag}")
+          PY
       - name: Retrieval quality gate with the bundled snapshot
         run: |
           set -o pipefail
