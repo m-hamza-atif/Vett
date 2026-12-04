@@ -156,7 +156,7 @@ class Workflow:
                          lambda: self.services.model(role, payload, result_type), tokens=5000)
 
     def review(self, run: Run, idea: str, claim: Claim, evidence: list[EvidenceItem],
-               *, extractive_gap: bool = False) -> bool:
+               *, extractive: bool = False) -> bool:
         if not check(claim, evidence):
             return False
         items = [item.model_copy(update={"quote": claim.quote}) for item in evidence
@@ -172,9 +172,9 @@ class Workflow:
             raise
         except Exception:
             return False
-        # A gap stated as the source's verbatim description adds no factual claims
+        # A finding stated as the source's verbatim description adds no factual claims
         # for the semantic check to infer. The citation was checked above.
-        return supported or (extractive_gap and not self.legacy_role_payloads
+        return supported or (extractive and not self.legacy_role_payloads
                              and claim.statement.strip() == claim.quote.strip())
 
     def discover(self, run: Run) -> list[Proposal]:
@@ -216,7 +216,7 @@ class Workflow:
                 break
             proposals = kept
         return [item for item in proposals[:2]
-                if self.review(run, item.description, item.gap, evidence, extractive_gap=True)]
+                if self.review(run, item.description, item.gap, evidence, extractive=True)]
 
     def niches(self, run: Run) -> list[dict]:
         try:
@@ -234,9 +234,9 @@ class Workflow:
         elif challenge:
             payload.update(dimension=challenge.dimension, challenged_claim=challenge.claim,
                            task="Test that specific claim and return objections only in the requested dimension. "
-                                "In the objection statement, describe the fact the excerpt establishes. "
-                                "Do not repeat the student's claim. Cite the shortest exact excerpt showing the "
-                                "limitation. Return no objections if the excerpt does not support one.")
+                                "Find the shortest exact source excerpt showing the limitation. Copy that excerpt "
+                                "verbatim into both the objection statement and quote, without restating the "
+                                "student's claim. Return no objections if the evidence does not show a limitation.")
         try:
             return self.model(run, "Skeptic", payload, Objections).objections
         except BudgetExhausted:
@@ -377,7 +377,7 @@ class Workflow:
         candidates = self.skeptic(run, idea, previous.evidence, request)
         supported = [item for item in candidates[:4] if item.dimension == request.dimension
                      and (item.dimension, item.claim.evidence_id, item.claim.quote) not in seen
-                     and self.review(run, idea, item.claim, previous.evidence)]
+                     and self.review(run, idea, item.claim, previous.evidence, extractive=True)]
         if not supported:
             return next(item for item in run.verdicts if item.idea_id == request.idea_id)
         objections = existing + supported
