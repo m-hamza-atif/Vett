@@ -49,8 +49,11 @@ def health() -> dict[str, str]:
 @app.get("/ready")
 def ready() -> dict[str, str]:
     tool()
-    if not os.getenv("KB_URL"):
-        raise HTTPException(503, "KB_URL is missing")
+    try:
+        with httpx.Client(timeout=2, trust_env=False) as client:
+            client.get(os.environ["KB_URL"].rstrip("/") + "/health").raise_for_status()
+    except (KeyError, httpx.HTTPError) as exc:
+        raise HTTPException(503, "Knowledge base is unavailable") from exc
     return {"status": "ready"}
 
 

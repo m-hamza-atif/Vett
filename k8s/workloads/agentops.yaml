@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentops
+  namespace: idea-validator
+  labels: {app: agentops}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 300
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: agentops}
+  template:
+    metadata:
+      labels: {app: agentops}
+    spec:
+      serviceAccountName: vett-workload
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: agentops
+          image: localhost:5001/vett/agentops:revision-required
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - name: KB_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: KB_URL}
+            - name: VETT_HOSTED_MODEL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: VETT_HOSTED_MODEL}
+            - name: VETT_POSTGRES_DSN
+              valueFrom:
+                secretKeyRef: {name: vett-postgres, key: VETT_POSTGRES_DSN}
+            - name: AGENTOPS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: vett-agentops-writer, key: AGENTOPS_TOKEN}
+            - name: AGENTOPS_OPERATOR_TOKEN
+              valueFrom:
+                secretKeyRef: {name: vett-agentops-operator, key: AGENTOPS_OPERATOR_TOKEN}
+            - name: TRACE_DIR
+              value: "/app/data/traces"
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 80m, memory: 128Mi}
+            limits: {cpu: 750m, memory: 512Mi}
+          volumeMounts:
+            - {name: traces, mountPath: /app/data}
+            - {name: fallback, mountPath: /app/fallback, readOnly: true}
+      volumes:
+        - name: traces
+          persistentVolumeClaim: {claimName: traces-pvc}
+        - name: fallback
+          persistentVolumeClaim: {claimName: orch-traces-pvc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentops
+  namespace: idea-validator
+  labels: {app: agentops}
+spec:
+  type: ClusterIP
+  selector: {app: agentops}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

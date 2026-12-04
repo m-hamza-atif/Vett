@@ -3,3 +3,24 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - local-registry.yaml
+  - service-account.yaml
+  - storage.yaml
+  - stores.yaml
+  - autoscaler.yaml
+  - ingress.yaml
+  - network-policy.yaml
+  - ingestion-cronjob.yaml
+  - workloads/ui.yaml
+  - workloads/gateway-data.yaml
+  - workloads/scouts-tools.yaml
+  - workloads/kb-analyst.yaml
+  - workloads/agents-orch.yaml
+  - workloads/scorer-verdict.yaml
+  - workloads/agentops.yaml
+configMapGenerator:
+  - name: vett-runtime
+    namespace: idea-validator
+    envs: [runtime.env]
+  - name: vett-verdict
+    namespace: idea-validator
+    files: [../config/verdict_rules.yaml]

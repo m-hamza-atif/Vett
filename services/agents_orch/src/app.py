@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import RLock
 from uuid import UUID
 
+import httpx
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 
@@ -42,8 +43,13 @@ def health() -> dict[str, str]:
 
 @app.get("/ready")
 def ready() -> dict[str, str]:
-    if any(not os.getenv(name) for name in ("KB_URL", "SCORER_VERDICT_URL", "OLLAMA_BASE_URL")):
-        raise HTTPException(503, "Workflow dependencies have missing URLs")
+    dependencies = {"KB_URL": "/health", "SCORER_VERDICT_URL": "/health", "OLLAMA_BASE_URL": "/api/version"}
+    try:
+        with httpx.Client(timeout=1.5, trust_env=False) as client:
+            for name, path in dependencies.items():
+                client.get(os.environ[name].rstrip("/") + path).raise_for_status()
+    except (KeyError, httpx.HTTPError) as exc:
+        raise HTTPException(503, "A required workflow dependency is unavailable") from exc
     return {"status": "ready"}
 
 
