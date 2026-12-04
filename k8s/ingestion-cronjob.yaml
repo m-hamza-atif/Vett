@@ -1,0 +1,67 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: scouts-ingestion
+  namespace: idea-validator
+spec:
+  schedule: "17 2 * * *"
+  timeZone: Asia/Karachi
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 2400
+      template:
+        metadata:
+          labels: {app: vett-ingestion}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: vett-workload
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: ingestion
+              image: localhost:5001/vett/scouts-tools:revision-required
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              env:
+                - name: KB_URL
+                  valueFrom:
+                    configMapKeyRef: {name: vett-runtime, key: KB_URL}
+                - name: SCOUTS_URL
+                  valueFrom:
+                    configMapKeyRef: {name: vett-runtime, key: SCOUTS_URL}
+              command: [python, -u, -c]
+              args:
+                - |
+                  import json
+                  import os
+                  from urllib.request import Request, urlopen
+
+                  def request(path, body=None, timeout=15):
+                      data = json.dumps(body).encode() if body is not None else None
+                      headers = {"Content-Type": "application/json"} if data else {}
+                      with urlopen(Request(path, data, headers), timeout=timeout) as response:
+                          return json.load(response)
+
+                  url = os.environ["KB_URL"] + "/coverage"
+                  before = request(url)
+                  print(json.dumps({"before": before}), flush=True)
+                  if before["cards"] < 1500 or len(before["by_source"]) < 3:
+                      result = request(os.environ["SCOUTS_URL"] + "/ingest", {"offline": True}, timeout=2250)
+                      print(json.dumps({"offline_ingestion": result}), flush=True)
+                  after = request(url)
+                  print(json.dumps({"after": after}), flush=True)
+                  if after["cards"] < 1500 or len(after["by_source"]) < 3:
+                      raise SystemExit("Knowledge base fell below the required coverage")
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 128Mi}

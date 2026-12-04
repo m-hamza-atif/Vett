@@ -1,0 +1,139 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vett-ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: vett
+spec:
+  controller: traefik.io/ingress-controller
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: traefik
+  namespace: vett-ingress
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vett-ingress-reader
+  namespace: idea-validator
+rules:
+  - apiGroups: [""]
+    resources: [services, endpoints, secrets]
+    verbs: [get, list, watch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vett-ingress-reader
+  namespace: idea-validator
+subjects:
+  - {kind: ServiceAccount, name: traefik, namespace: vett-ingress}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: vett-ingress-reader}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vett-ingress-class-reader
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingressclasses]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vett-ingress-class-reader
+subjects:
+  - {kind: ServiceAccount, name: traefik, namespace: vett-ingress}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: vett-ingress-class-reader}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vett-traefik
+  namespace: vett-ingress
+data:
+  routes.yaml: |
+    http:
+      middlewares:
+        strip-vett-api:
+          stripPrefix:
+            prefixes:
+              - /api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik
+  namespace: vett-ingress
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: vett-traefik}
+  template:
+    metadata:
+      labels: {app: vett-traefik}
+    spec:
+      serviceAccountName: traefik
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: traefik
+          image: traefik:v3.7.20
+          args:
+            - --entrypoints.web.address=:8000
+            - --entrypoints.web.transport.respondingtimeouts.idletimeout=300s
+            - --entrypoints.health.address=:9000
+            - --ping.entrypoint=health
+            - --providers.file.filename=/etc/traefik/routes.yaml
+            - --providers.kubernetesingress.namespaces=idea-validator
+            - --providers.kubernetesingress.ingressclass=vett
+            - --providers.kubernetesingress.strictprefixmatching=true
+            - --providers.kubernetesingress.crossprovidernamespaces=idea-validator
+          ports:
+            - {name: web, containerPort: 8000}
+            - {name: health, containerPort: 9000}
+          livenessProbe:
+            httpGet: {path: /ping, port: health}
+          readinessProbe:
+            httpGet: {path: /ping, port: health}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            readOnlyRootFilesystem: true
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          volumeMounts:
+            - {name: routes, mountPath: /etc/traefik, readOnly: true}
+      volumes:
+        - name: routes
+          configMap: {name: vett-traefik}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik
+  namespace: vett-ingress
+spec:
+  type: NodePort
+  selector: {app: vett-traefik}
+  ports:
+    - {name: web, port: 80, targetPort: web, nodePort: 30080}

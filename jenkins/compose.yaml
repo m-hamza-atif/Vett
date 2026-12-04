@@ -1,0 +1,27 @@
+name: vett-jenkins
+services:
+  jenkins:
+    build:
+      context: ..
+      dockerfile: jenkins/Dockerfile
+    image: vett-jenkins:2.580.3
+    environment:
+      JAVA_OPTS: -Djenkins.install.runSetupWizard=false -Duser.timezone=Asia/Karachi -Xms256m -Xmx768m
+      VETT_INGRESS_URL: http://vett-control-plane:30080
+      VETT_SCM_BRANCH: ${VETT_SCM_BRANCH:-}
+    ports:
+      - "127.0.0.1:8085:8080"
+    group_add:
+      - "${VETT_DOCKER_GID:?discover Docker socket group first}"
+    volumes:
+      - home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - "${VETT_JENKINS_SECRETS:?prepare ignored Jenkins credentials}:/vett-credentials:ro"
+      - "${VETT_JENKINS_SNAPSHOT:?prepare the frozen source}:/vett-rehearsal:ro"
+    networks: [kind]
+    restart: unless-stopped
+volumes:
+  home: {}
+networks:
+  kind:
+    external: true

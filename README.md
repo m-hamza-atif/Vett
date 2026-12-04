@@ -71,4 +71,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\member2\Start-
 
 See the [local platform runbook](docs/member2/PLATFORM.md) for prerequisites, monitoring, and the retrieval check.
 
+For the seven-service deployment on the existing Vett Kind cluster, use the Phase 3 runner. It prepares the local platform, deploys the workloads through loopback ingress, and runs acceptance and the evaluation Job. The Jenkins rehearsal and GitHub SCM delivery procedures, operational recovery, and evidence locations are in the [Kubernetes and Jenkins runbook](docs/member2/PHASE3.md).
+
 Sources include the official [Hacker News Firebase API](https://github.com/HackerNews/API), [GitHub REST repository search](https://docs.github.com/en/rest/search/search#search-repositories), and the [YC OSS public directory mirror](https://github.com/yc-oss/api).

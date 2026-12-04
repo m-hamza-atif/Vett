@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kb-analyst
+  namespace: idea-validator
+  labels: {app: kb-analyst}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 300
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: kb-analyst}
+  template:
+    metadata:
+      labels: {app: kb-analyst}
+    spec:
+      serviceAccountName: vett-workload
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kb-analyst
+          image: localhost:5001/vett/kb-analyst:revision-required
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - name: OLLAMA_BASE_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: OLLAMA_BASE_URL}
+            - name: OLLAMA_EMBED_MODEL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: OLLAMA_EMBED_MODEL}
+            - name: CHROMA_PERSIST_DIR
+              value: "/app/data/kb"
+            - name: ANONYMIZED_TELEMETRY
+              value: "False"
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 9
+          resources:
+            requests: {cpu: 150m, memory: 256Mi}
+            limits: {cpu: 1500m, memory: 1024Mi}
+          volumeMounts:
+            - {name: chroma, mountPath: /app/data}
+      volumes:
+        - name: chroma
+          persistentVolumeClaim: {claimName: chroma-pvc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kb-analyst
+  namespace: idea-validator
+  labels: {app: kb-analyst}
+spec:
+  type: ClusterIP
+  selector: {app: kb-analyst}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

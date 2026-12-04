@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway-data
+  namespace: idea-validator
+  labels: {app: gateway-data}
+spec:
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 300
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: gateway-data}
+  template:
+    metadata:
+      labels: {app: gateway-data}
+    spec:
+      serviceAccountName: vett-workload
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gateway-data
+          image: localhost:5001/vett/gateway-data:revision-required
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - name: ORCHESTRATOR_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: ORCHESTRATOR_URL}
+            - name: SCORER_VERDICT_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: SCORER_VERDICT_URL}
+            - name: AGENTOPS_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: AGENTOPS_URL}
+            - name: KB_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: KB_URL}
+            - name: VETT_CACHE_REVISION
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: VETT_CACHE_REVISION}
+            - name: VETT_POSTGRES_DSN
+              valueFrom:
+                secretKeyRef: {name: vett-postgres, key: VETT_POSTGRES_DSN}
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef: {name: vett-redis, key: REDIS_URL}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: {name: vett-jwt, key: JWT_SECRET}
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 9
+          resources:
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {cpu: 750m, memory: 384Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-data
+  namespace: idea-validator
+  labels: {app: gateway-data}
+spec:
+  type: ClusterIP
+  selector: {app: gateway-data}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

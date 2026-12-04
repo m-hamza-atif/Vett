@@ -42,8 +42,9 @@ def compose(*args: str) -> str:
 
 
 class Smoke:
-    def __init__(self, directory: Path) -> None:
+    def __init__(self, directory: Path, workflow_timeout: int = 7200) -> None:
         self.directory = directory
+        self.workflow_timeout = workflow_timeout
         self.directory.mkdir(parents=True, exist_ok=True)
         self.state_path = directory / "checkpoint.json"
         self.state: dict[str, Any] = (json.loads(self.state_path.read_text(encoding="utf-8"))
@@ -149,7 +150,7 @@ class Smoke:
         recorded = [json.loads(line) for line in event_path.read_text(encoding="utf-8").splitlines()] \
             if event_path.is_file() else []
         offset = recorded[-1]["id"] if recorded else 0
-        deadline = time.monotonic() + 7200
+        deadline = time.monotonic() + self.workflow_timeout
         terminal = {"needs_answer", "needs_approval", "complete", "failed"}
         while time.monotonic() < deadline:
             try:
