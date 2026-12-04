@@ -128,26 +128,34 @@ services.http.close()
             self.record("comparison", {"status": "NOT RUN", "reason": "Fewer than two fully scored ideas"})
         if (self.directory / "challenge.json").is_file():
             return
+        attempted = False
         for verdict, evidence in candidates:
             # Use an excerpt describing an actual competitor's overlapping capabilities, if retrieval supplied one.
-            match = next((item for item in evidence if re.search(r"error.checks? workbooks|reconcil\w+ accounts|"
-                                                                 r"reconcil\w+ spreadsheets", item.quote, re.I)), None)
+            match = next((item for item in evidence if re.search(
+                r"error.checks? workbooks|reconcil\w+ (?:accounts|spreadsheets|financial records)|follow-up connected",
+                item.quote, re.I)), None)
             if match is None:
                 continue
-            excerpt = relevant_passage(match.quote, "reconcile accounting loan balances spreadsheets workbook", 350)
+            excerpt = relevant_passage(
+                match.quote, "reconcile financial records accounts spreadsheets workbooks attendee follow-up connected", 350
+            )
             challenge = {
                 "run_id": verdict.run_id,
                 "dimension": "competition",
-                "claim": f"The competition score understates an existing product's overlap with reconciliation. "
+                "claim": f"The competition score understates an existing product's overlap with the proposed workflow. "
                          f"The source describes the overlap here: {excerpt}",
             }
             after = self.api("POST", f"/ideas/{verdict.idea_id}/challenge", json=challenge, timeout=435)
-            self.record("challenge", {"status": "PASS" if after["version"] > verdict.version else "NO ADVANCE",
+            attempted = True
+            passed = after["version"] == verdict.version + 1
+            self.record("challenge", {"status": "PASS" if passed else "NO ADVANCE",
                                       "evidence_id": match.evidence_id, "before_version": verdict.version,
                                       "returned": after})
-            return
-        self.record("challenge", {"status": "NOT RUN", "reason": "No fully scored idea with a matching excerpt "
-                                                                           "supporting a specific challenge"})
+            if passed:
+                return
+        if not attempted:
+            self.record("challenge", {"status": "NOT RUN", "reason": "No fully scored idea with a matching excerpt "
+                                                                               "supporting a specific challenge"})
 
     def acceptance(self) -> int:
         validation = [self.result(name) for name in ("validate", "second")]

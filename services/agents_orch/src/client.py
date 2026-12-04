@@ -98,7 +98,7 @@ class Services:
     def _narrow_evidence(self, payload: dict) -> dict:
         values = payload.copy()
         if "evidence" in values:
-            topic = str(values.get("idea") or values.get("niche") or "") + " " + str(values.get("challenged_claim", ""))
+            topic = str(values.get("challenged_claim") or values.get("idea") or values.get("niche") or "")
             values["evidence"] = [
                 {**item, "quote": relevant_passage(item["quote"], topic, 500)}
                 for item in values["evidence"][:8]

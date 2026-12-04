@@ -19,7 +19,7 @@ from schemas.usage import ModelUsage, usage
 from schemas.workflows import Budget, ChallengeRequest, Stage, WorkflowRequest
 from .client import CRITIC_PROMPT, PROMPT, Services
 from .guardrails import Claim, check, safe_evidence
-from .models import Critique, FeasibilityAssessment, Objection, Objections, Proposal, Proposals
+from .models import ChallengeExcerpts, Critique, FeasibilityAssessment, Objection, Objections, Proposal, Proposals
 
 Value = TypeVar("Value")
 ModelValue = TypeVar("ModelValue", bound=BaseModel)
@@ -234,10 +234,14 @@ class Workflow:
         elif challenge:
             payload.update(dimension=challenge.dimension, challenged_claim=challenge.claim,
                            task="Test that specific claim and return objections only in the requested dimension. "
-                                "Find the shortest exact source excerpt showing the limitation. Copy that excerpt "
-                                "verbatim into both the objection statement and quote, without restating the "
-                                "student's claim. Return no objections if the evidence does not show a limitation.")
+                                "Return the shortest exact source excerpt showing the limitation and its evidence ID. "
+                                "Return no objections if the evidence does not show a limitation.")
         try:
+            if challenge and not self.legacy_role_payloads:
+                excerpts = self.model(run, "Skeptic", payload, ChallengeExcerpts).objections
+                return [Objection(dimension=challenge.dimension,
+                                  claim=Claim(evidence_id=item.evidence_id, quote=item.quote, statement=item.quote))
+                        for item in excerpts]
             return self.model(run, "Skeptic", payload, Objections).objections
         except BudgetExhausted:
             raise
