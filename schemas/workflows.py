@@ -15,6 +15,7 @@ class Budget(BaseModel):
 
 class WorkflowRequest(BaseModel):
     profile: StudentProfile
+    profile_version: int = Field(default=1, ge=1)
     idea_id: str | None = None
     idea: str = Field(default="", max_length=6000)
     niche: str = Field(default="", max_length=500)
