@@ -19,6 +19,8 @@
 
 Acceptance is recorded in `.artifacts/member2/state/phase3-acceptance.json`, including the post-rehearsal HTTP 200 on gateway readiness. The working DOCX includes both Jenkins outcomes and the verified evaluation. Render `phase2-report-40010227` passed and its SHA-256 matches the current DOCX. The report spans seven pages and the screenshot appendix starts on page six, meeting the 10-main-page limit. The report and original evidence are stored locally for submission.
 
+- On PR #3, the original hosted run failed only `lint-and-type`. All 11 other jobs passed. The correction types the Jenkins startup exception and smoke evidence and validates the WebSocket hostname. The exact hosted mypy command passed across 49 files, Ruff passed, and a mocked WebSocket check covered valid and missing-host URLs. The corrective SHA and new Actions run are recorded in `.artifacts/member2/state/phase3-publication.json`. [Original Actions run](https://github.com/m-hamza-atif/Vett/actions/runs/47391444428)
+
 For joint submission, collect the named manual captures, verify governance evidence, agree on human labels and calibration, and sign the contribution table. Review the Phase 3 PR and hosted checks before merge. Test Jenkins against the published Git revision and verify a timer-triggered delivery separately. The Jenkins rehearsals used the frozen local development snapshot and the recorded evaluation ran in a separate Kubernetes Job. [Screenshot guide](../screenshots/checklist.md)
 
 ## Phase 2 continuation

@@ -8,12 +8,29 @@ import json
 import secrets
 import time
 from pathlib import Path
+from typing import NotRequired, TypedDict
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
 
 from scripts.kubernetes.common import now, write_json
+
+
+class SmokeEvent(TypedDict):
+    id: int
+    received_at: str
+    event: dict[str, object]
+
+
+class SmokeEvidence(TypedDict):
+    started_at: str
+    base: str
+    checks: dict[str, int | bool | str]
+    events: list[SmokeEvent]
+    run_id: NotRequired[str]
+    verdicts: NotRequired[list[dict[str, object]]]
+    completed_at: NotRequired[str]
 
 
 def wait_gateway(base: str, timeout: int = 60) -> None:
@@ -30,7 +47,10 @@ def wait_gateway(base: str, timeout: int = 60) -> None:
 
 def websocket(url: str) -> None:
     target = urlsplit(url)
-    connection = http.client.HTTPConnection(target.hostname, target.port, timeout=8)
+    host = target.hostname
+    if host is None:
+        raise ValueError("The ingress URL must include a hostname")
+    connection = http.client.HTTPConnection(host, target.port, timeout=8)
     key = base64.b64encode(secrets.token_bytes(16)).decode()
     try:
         connection.request("GET", "/_stcore/stream", headers={
@@ -46,10 +66,10 @@ def websocket(url: str) -> None:
         connection.close()
 
 
-def smoke(base: str, output: Path, complete: bool = False) -> dict:
+def smoke(base: str, output: Path, complete: bool = False) -> SmokeEvidence:
     wait_gateway(base)
     output.parent.mkdir(parents=True, exist_ok=True)
-    evidence = {"started_at": now(), "base": base, "checks": {}, "events": []}
+    evidence: SmokeEvidence = {"started_at": now(), "base": base, "checks": {}, "events": []}
     checks = evidence["checks"]
     with httpx.Client(base_url=base, timeout=httpx.Timeout(25, connect=5), trust_env=False) as client:
         for route in ("/", "/health", "/ready", "/api/health", "/api/ready"):
@@ -106,7 +126,7 @@ def smoke(base: str, output: Path, complete: bool = False) -> dict:
     return evidence
 
 
-def stream_events(client: httpx.Client, auth: dict, evidence: dict, target: str,
+def stream_events(client: httpx.Client, auth: dict[str, str], evidence: SmokeEvidence, target: str,
                   deadline: float, output: Path) -> None:
     attempts = 0
     while time.monotonic() < deadline and attempts < 60:

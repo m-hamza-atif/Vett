@@ -97,7 +97,7 @@ def setup(operation) -> None:
 
 def connect_controller(operation, snapshot: Path, reused: bool) -> None:
     deadline = time.monotonic() + 240
-    last_error = None
+    last_error: OSError | json.JSONDecodeError | None = None
     while time.monotonic() < deadline:
         try:
             connection = Jenkins()
