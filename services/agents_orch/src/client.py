@@ -9,6 +9,7 @@ from pydantic import BaseModel, TypeAdapter
 from schemas import DimensionScore, EvidenceItem, TraceRecord, VerdictResult
 from schemas.scoring import ScoreRequest, VerdictRequest
 from schemas.usage import capture, usage
+from schemas.workflows import WorkflowRequest
 
 Response = TypeVar("Response", bound=BaseModel)
 PROMPT = (Path(__file__).resolve().parents[3] / "prompts/debate_v1.txt").read_text(encoding="utf-8")
@@ -19,6 +20,26 @@ class OllamaReply(BaseModel):
     prompt_eval_count: int = 0
     eval_count: int = 0
     model: str | None = None
+
+
+def score_error(response: httpx.Response) -> dict[str, object]:
+    failure: dict[str, object] = {"http_status": response.status_code}
+    try:
+        body = response.json()
+    except ValueError:
+        return failure
+    detail = body.get("detail") if isinstance(body, dict) else None
+    if isinstance(detail, dict) and detail.get("status") == "abstained":
+        failure["status"] = "abstained"
+        if isinstance(reason := detail.get("reason"), str):
+            failure["reason"] = reason[:1200]
+    elif response.status_code == 422 and isinstance(detail, list):
+        failure["status"] = "request_validation_error"
+        failure["fields"] = [
+            {"loc": item.get("loc"), "type": item.get("type")}
+            for item in detail[:20] if isinstance(item, dict)
+        ]
+    return failure
 
 
 class Services:
@@ -32,6 +53,11 @@ class Services:
         return TypeAdapter(list[EvidenceItem]).validate_python(
             self.post("KB_URL", "/search", {"query": query[:2000], "limit": 12})
         )
+
+    def search_for(self, query: str, workflow: WorkflowRequest) -> list[EvidenceItem]:
+        from .retrieval_cache import cached_search
+
+        return cached_search(self, query, workflow)
 
     def niches(self) -> list[dict]:
         response = self.http.get(self.endpoint("KB_URL", "/niches"))
@@ -73,6 +99,8 @@ class Services:
         observed = usage.get()
         if observed is not None:
             observed.retries = int(response.headers.get("X-Vett-Retries", 0))
+            if response.is_error:
+                observed.downstream_error = score_error(response)
         response.raise_for_status()
         return DimensionScore.model_validate(response.json())
 
@@ -82,6 +110,8 @@ class Services:
         )
 
     def trace(self, record: TraceRecord) -> None:
+        token = os.getenv("AGENTOPS_TOKEN", "")
         response = self.http.post(self.endpoint("AGENTOPS_URL", "/trace"),
-                                  json=record.model_dump(mode="json"), timeout=2)
+                                  json=record.model_dump(mode="json"), timeout=2,
+                                  headers={"Authorization": f"Bearer {token}"})
         response.raise_for_status()
