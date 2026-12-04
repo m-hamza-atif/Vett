@@ -52,7 +52,7 @@ jobs:
       - name: Start Ollama and provision the embedding model
         run: |
           docker run --detach --name vett-ollama --publish 127.0.0.1:11434:11434 ollama/ollama:0.13.1
-          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 2 --max-time 5 "$OLLAMA_BASE_URL/api/tags"
+          curl --fail --silent --show-error --output /dev/null --retry 15 --retry-all-errors --retry-delay 2 --retry-max-time 45 --max-time 5 "$OLLAMA_BASE_URL/api/tags"
           docker exec vett-ollama ollama pull "$OLLAMA_EMBED_MODEL"
       - name: Retrieval quality gate with the bundled snapshot
         run: |
@@ -102,8 +102,16 @@ jobs:
           DOCKERFILE: ${{ matrix.dockerfile }}
           IMAGE: vett-${{ matrix.image }}:${{ github.sha }}
         run: docker build --pull --file "$DOCKERFILE" --tag "$IMAGE" .
+      - name: Verify the embedded-only Chroma image
+        if: matrix.image == 'kb-analyst'
+        env:
+          IMAGE: vett-${{ matrix.image }}:${{ github.sha }}
+        run: docker run --rm -i --network none --entrypoint python "$IMAGE" - < scripts/member2/check_kb_image.py
       - name: Scan for critical vulnerabilities
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        env:
+          TRIVY_VEX: ${{ matrix.image == 'kb-analyst' && '.github/security/kb-analyst.openvex.json' || '' }}
+          TRIVY_SHOW_SUPPRESSED: ${{ matrix.image == 'kb-analyst' && 'true' || 'false' }}
         with:
           scan-type: image
           image-ref: vett-${{ matrix.image }}:${{ github.sha }}
