@@ -206,7 +206,12 @@ jobs:
           persist-credentials: false
       - name: Validate rendered manifests against Kubernetes 1.34
         run: |
-          kubectl kustomize k8s > "$RUNNER_TEMP/vett-manifests.yaml"
+          kubectl kustomize k8s --load-restrictor LoadRestrictionsNone > "$RUNNER_TEMP/vett-manifests.yaml"
+          for manifest in k8s/platform/*.yaml k8s/eval-job.yaml; do
+            printf '\n---\n' >> "$RUNNER_TEMP/vett-manifests.yaml"
+            cat "$manifest" >> "$RUNNER_TEMP/vett-manifests.yaml"
+          done
           test -s "$RUNNER_TEMP/vett-manifests.yaml"
           docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 \
             -strict -summary -kubernetes-version 1.34.0 < "$RUNNER_TEMP/vett-manifests.yaml"
+          bash -n scripts/smoke_test.sh
