@@ -58,4 +58,16 @@ docker compose --profile integration up -d --build --wait
 
 The Streamlit service reads `GATEWAY_URL` at runtime and serves `/health` and `/ready` on port 8501. The [UI tests](jobs/evaluation/test_ui.py) exercise the gateway payloads. Verdict calibration uses [separate idea and profile cases](eval/calibration_ideas.jsonl) and human verdict labels. Run `uv run --locked python -m jobs.evaluation.tune_verdict` after saving the approved inputs to `eval/labelled_ideas.jsonl`.
 
+## Pull requests and local Kubernetes
+
+Open feature PRs against `dev`. GitHub Actions runs Ruff, mypy, offline tests, the live 20-query retrieval gate, image builds and critical Trivy scans, and Kubernetes manifest validation. See the [GitHub verification guide](docs/member2/GITHUB.md) for the required checks, peer review and evidence steps.
+
+On Windows with Docker Desktop running in Linux-container mode, launch the Kind and Calico foundation from the repo root. The runner uses a project-specific kubeconfig, exposes the local image registry on port 5001, and records results under the ignored `.artifacts/member2/` directory.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\member2\Start-Phase1.ps1 -Mode Cluster
+```
+
+See the [local platform runbook](docs/member2/PLATFORM.md) for prerequisites, monitoring, and the retrieval check.
+
 Sources include the official [Hacker News Firebase API](https://github.com/HackerNews/API), [GitHub REST repository search](https://docs.github.com/en/rest/search/search#search-repositories), and the [YC OSS public directory mirror](https://github.com/yc-oss/api).

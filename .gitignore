@@ -7,6 +7,7 @@
 /eval/scorer/draft_cache_v2.jsonl
 /eval/scorer/grounded_drafts_v2.jsonl
 /artifacts/
+/.artifacts/
 /calibrate-verdict.md
 /handoff_huzaima.md
 /jobs/finetune/artifacts/

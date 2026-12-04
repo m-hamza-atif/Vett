@@ -30,3 +30,11 @@
 - Added a four-service Compose core and a full integration profile. Started the core in an isolated Compose project, replayed the bundled 1,774-card snapshot and verified retrieval through the container network. The retrieval gate again reported Recall@5 of 1.00 and MRR@5 of 0.95.
 - Added versioned files and worked examples for all six rubric dimensions. Prepared 20 separate calibration ideas, a tuning script, and a repeatable way to export the raw verdict input. The initial thresholds remain in effect while human idea labels are pending.
 - Prepared three decision records, the screenshot checklist, Huzaima’s integration handoff and a plain DOCX report draft. Marked verification results that depend on the partner services and the Kubernetes deployment as pending.
+
+## Member 2 Phase 1
+
+| Date | Tool | What was requested | Changes and reason |
+| --- | --- | --- | --- |
+| 2026-12-04 | Codex | Read the project brief, guide, team prompts and report. Implement and verify Phase 1 from the latest `dev`. | Added PR checks, Git review guidance, a Kind and Calico bootstrap, a local registry and durable Windows execution logs. Used the existing lockfile, tests and snapshot. Set the CI retrieval thresholds to the report's recorded Recall@5 and MRR@5. |
+| 2026-12-04 | Codex | Prepare the handover, report updates, and genuine evidence instructions. | Documented the manual evidence steps and created a local working report from the shared DOCX. Recorded check results separately from peer approvals and measurements that require later verification. Huzaima's review is pending. |
+| 2026-12-04 | Codex | Diagnose and resume the failed Kind bootstrap while preserving completed checks. | Reproduced PowerShell binding Docker's `-p` flag to the wrapper's program argument. Corrected argument forwarding, verified the command on the existing node, and recorded the recovery in the handover and report. |
