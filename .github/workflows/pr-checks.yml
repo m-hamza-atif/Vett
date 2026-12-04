@@ -33,6 +33,25 @@ jobs:
   unit-and-gate-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vett
+          POSTGRES_DB: vett_test
+          POSTGRES_PASSWORD: vett_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U vett -d vett_test"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 12
     env:
       OLLAMA_BASE_URL: http://127.0.0.1:11434
       OLLAMA_IMAGE: ollama/ollama:0.32.4@sha256:0ab10b9b9dc5f50d30dc61aec25e3316822ca22cf0f27d4e98d74cc7dedd7c80
@@ -51,6 +70,9 @@ jobs:
           python-version: '3.12'
           enable-cache: true
       - name: Unit, UI component and service integration tests
+        env:
+          VETT_TEST_POSTGRES_DSN: postgresql://vett:vett_ci@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/vett_test
+          VETT_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}/0
         run: uv run --locked pytest -q jobs/evaluation --junitxml=.artifacts/ci/evaluation.xml
       - name: Start Ollama and provision the embedding model
         run: |

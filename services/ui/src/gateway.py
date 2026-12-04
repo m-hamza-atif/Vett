@@ -17,7 +17,8 @@ class Gateway:
 
     def request(self, method: str, path: str, **kwargs: Any) -> Any:
         try:
-            with httpx.Client(timeout=20, trust_env=False) as client:
+            timeout = 435 if method == "POST" and path.endswith("/challenge") else 20
+            with httpx.Client(timeout=timeout, trust_env=False) as client:
                 reply = client.request(method, self.base_url + path, headers=self.headers, **kwargs)
                 reply.raise_for_status()
                 return reply.json() if reply.content else None

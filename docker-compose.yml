@@ -49,6 +49,7 @@ services:
     healthcheck: *health
 
   agents-orch:
+    scale: 1
     build:
       context: .
       dockerfile: services/agents_orch/Dockerfile
@@ -58,6 +59,11 @@ services:
       KB_URL: http://kb-analyst:8000
       SCORER_VERDICT_URL: http://scorer-verdict:8000
       AGENTOPS_URL: http://agentops:8000
+      AGENTOPS_TOKEN: ${AGENTOPS_TOKEN:-}
+      REDIS_URL: ${REDIS_URL:-}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      VETT_CACHE_REVISION: ${VETT_CACHE_REVISION:-1}
+      VETT_RUBRIC_VERSION: ${VETT_RUBRIC_VERSION:-v1}
       SCOUTS_URL: http://scouts-tools:8000
       TRACE_BUFFER_PATH: /app/data/traces/fallback.jsonl
     volumes:
@@ -75,9 +81,11 @@ services:
       SCORER_VERDICT_URL: http://scorer-verdict:8000
       AGENTOPS_URL: http://agentops:8000
       KB_URL: http://kb-analyst:8000
-      POSTGRES_DSN: ${VETT_POSTGRES_DSN:-}
-      REDIS_URL: redis://redis:6379/0
+      VETT_POSTGRES_DSN: ${VETT_POSTGRES_DSN:-}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       JWT_SECRET: ${JWT_SECRET:-}
+      VETT_CACHE_REVISION: ${VETT_CACHE_REVISION:-1}
+    ports: ["127.0.0.1:${VETT_GATEWAY_PORT:-8012}:8000"]
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -91,11 +99,16 @@ services:
       dockerfile: services/agentops/Dockerfile
     image: vett-agentops:${VETT_IMAGE_TAG:-local}
     environment:
-      POSTGRES_DSN: ${VETT_POSTGRES_DSN:-}
+      VETT_POSTGRES_DSN: ${VETT_POSTGRES_DSN:-}
       KB_URL: http://kb-analyst:8000
       TRACE_DIR: /app/data/traces
+      AGENTOPS_TOKEN: ${AGENTOPS_TOKEN:-}
+      AGENTOPS_OPERATOR_TOKEN: ${AGENTOPS_OPERATOR_TOKEN:-}
+      VETT_HOSTED_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
     volumes:
       - ops-traces:/app/data
+      - agent-traces:/app/fallback:ro
+    ports: ["127.0.0.1:${VETT_AGENTOPS_PORT:-8013}:8000"]
     depends_on:
       postgres: {condition: service_healthy}
     healthcheck: *health

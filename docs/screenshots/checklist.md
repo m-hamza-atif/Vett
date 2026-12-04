@@ -34,14 +34,31 @@ For Compose the UI is `http://127.0.0.1:8501` once the integration profile is he
 
 ## AgenticOps
 
-For verified Kubernetes captures, open a separate PowerShell tab and run `kubectl --kubeconfig .artifacts/member2/state/kind-vett.kubeconfig -n idea-validator port-forward svc/agentops 8013:8000`. Use an actual trace `$runId` from a completed workflow. Use the same URLs for Compose once Phase 2 exposes a local access path.
+For Compose, use the local AgenticOps port 8013 and the operator credential. For future Kubernetes captures, run `kubectl --kubeconfig .artifacts/member2/state/kind-vett.kubeconfig -n idea-validator port-forward svc/agentops 8013:8000`. Set `$runId` to a real completed run from the verification JSON or browser session. In a terminal with the local operator token loaded, set `$ops = @{ Authorization = "Bearer $env:AGENTOPS_OPERATOR_TOKEN" }` without showing the token in screenshots. Sign in as `ops` when the browser prompts for dashboard credentials.
 
 | Filename | Open and capture | Caption | Report |
 | --- | --- | --- | --- |
-| `trace.png` | Open `http://127.0.0.1:8013/runs/<run-id>/trace`. Show run ID, agents, latency and spend. | A workflow trace records agent calls, timing and cost. | §6 |
+| `trace.png` | Run `Invoke-RestMethod -Headers $ops "http://127.0.0.1:8013/runs/$runId/trace"` using a completed live run. Show run ID, agents, latency and spend. | A workflow trace records agent calls, timing and cost. | §6 |
 | `dashboard.png` | Open `http://127.0.0.1:8013/dashboard` after completed runs. Show cost, latency, caches, fallbacks and approvals. | The AgenticOps dashboard summarizes verified run telemetry. | §6 |
-| `replay.png` | Run `Invoke-RestMethod -Method Post "http://127.0.0.1:8013/replay/$runId" \| ConvertTo-Json -Depth 12` and show outcome and replayed steps. | AgenticOps replays a completed run from recorded outputs. | §6 |
+| `replay.png` | Run `Invoke-RestMethod -Method Post -Headers $ops "http://127.0.0.1:8013/replay/$runId" \| ConvertTo-Json -Depth 12` and show outcome and replayed steps from a complete recording. | AgenticOps replays a completed run from recorded outputs. | §6 |
 | `drift.png` | Open `http://127.0.0.1:8013/drift` after the baseline and comparison data are present. Show periods, coverage and differences. | The drift report compares source freshness, coverage and verdict distributions. | §6 |
+
+## Phase 2 Compose verification
+
+Use the [Phase 2 runbook](../member2/PHASE2.md) to reopen the same Compose project. Use synthetic demo inputs. The UI captures above still apply to Phase 2, including `profile.png`, `discover.png`, `verdict.png`, `challenge.png`, `what-if.png` and `full-stack.png`.
+
+The completed worker is `phase2-verify-4a420599`. Run `$s = Get-Content -Raw '.artifacts/member2/state/phase2-verify-4a420599.json' | ConvertFrom-Json` to find the saved `smoke` folder and the original stage artifacts. The recorded Discover had zero proposals; its result cannot illustrate a supported proposal. The three Validate runs support an abstention capture. They produced no numeric dimension scores for `verdict-compare.png`, and the live challenge retained version 1. Capture an advancing challenge or a populated comparison only after a genuine run produces it. The drift capture can show actual KB freshness and the explicit insufficient-data result for verdict drift.
+
+| Evidence ID and filename in `docs/screenshots/` | State, command or URL and what must be visible | Caption | Report |
+| --- | --- | --- | --- |
+| P2-01 `compose-services.png` | With the integration profile running, run `docker compose --profile integration ps`. Show all seven application services plus PostgreSQL and Redis. | The integration profile runs all seven services and both data stores. | §7 |
+| P2-02 `compose-ready.png` | Run `8501,8012,8013 \| ForEach-Object { "Port $_"; Invoke-RestMethod "http://127.0.0.1:$_/health"; Invoke-RestMethod "http://127.0.0.1:$_/ready" }` after startup. | Streamlit, gateway and AgenticOps return successful health and readiness responses. | §7 |
+| P2-03 `auth-profile.png` | Open `http://127.0.0.1:8501`, sign in with the demo account, update Profile, sign out and sign in again. Show the persisted profile after re-entry. | The authenticated student's profile is persisted across sessions. | §2 |
+| P2-04 `live-agent-events.png` | Start a fresh Validate from `http://127.0.0.1:8501`. While it runs, expand Agent activity and show stages and tool names. A saved worker event sequence is available for reopening via `$s.smoke`. | The gateway streams agent steps and usage during a live workflow. | §6 |
+| P2-05 `verdict-compare.png` | From `http://127.0.0.1:8501`, open Idea history after two ideas finish. Select both ideas and show six-dimension comparison. | Comparison reads both authorized verdicts from stored history. | §3 |
+| P2-06 `postgres-history.png` | Run `docker compose --profile integration exec -T postgres psql -U vett -d vett -c 'SELECT status,count(*) FROM runs GROUP BY status; SELECT count(*) FROM verdicts; SELECT count(*) FROM dimension_scores;'` after the demo. | PostgreSQL stores completed runs, verdicts and dimension scores. | §7 |
+| P2-07 `redis-verdict-cache.png` | Run `docker compose --profile integration exec -T redis redis-cli --scan --pattern 'vett:verdict:*'` after opening the same stored version twice. Use the saved `history.json` to show the repeat response's `cache_hit` field. | The repeated history lookup uses Redis for the stored verdict. | §7 |
+| P2-08 `phase2-regression.png` | Use the completed worker's state. Run `$s.stages.regression` and `Get-Content (Join-Path $s.stages.regression.results 'pytest.xml') -TotalCount 1` or open the original worker stdout and find `44 passed in 14.25s`. Show the test count and exit code. | All 44 regression tests passed, including real PostgreSQL and Redis integration. | §7 |
 
 ## Kubernetes and Jenkins
 
