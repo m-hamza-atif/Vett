@@ -3,6 +3,7 @@
 calibrate-verdict.md
 handoff_huzaima.md
 artifacts
+.artifacts
 jobs/finetune/artifacts
 .venv
 .env

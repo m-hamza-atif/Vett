@@ -5,6 +5,17 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     UV_LINK_MODE=copy uv sync --frozen --no-default-groups --group kb --no-install-project
+# Drop the legacy Chroma Python server before copying the environment to the runtime image.
+RUN /app/.venv/bin/python - <<'PY'
+from importlib.metadata import distribution
+from shutil import rmtree
+
+package = distribution("chromadb").locate_file("chromadb")
+server = package / "server"
+if server.is_dir():
+    rmtree(server)
+(package / "app.py").unlink(missing_ok=True)
+PY
 
 FROM python:3.12-slim
 RUN groupadd --gid 10001 vett && useradd --uid 10001 --gid vett --no-create-home vett \

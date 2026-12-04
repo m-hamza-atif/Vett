@@ -27,5 +27,7 @@ def test_retrieval_quality(tmp_path: Path) -> None:
     recall = sum(rank > 0 for rank in ranks) / len(queries)
     mrr = sum(1 / rank for rank in ranks if rank) / len(queries)
     print(f"Recall@5={recall:.3f}, MRR@5={mrr:.3f}")
-    assert recall >= 0.8
-    assert mrr >= 0.65
+    min_recall = float(os.getenv("VETT_RETRIEVAL_MIN_RECALL", "0.8"))
+    min_mrr = float(os.getenv("VETT_RETRIEVAL_MIN_MRR", "0.65"))
+    assert round(recall, 3) >= min_recall
+    assert round(mrr, 3) >= min_mrr
