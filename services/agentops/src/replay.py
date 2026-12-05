@@ -13,7 +13,7 @@ from schemas import DimensionScore, EvidenceItem, TraceRecord, VerdictResult
 from schemas.scoring import ScoreRequest, VerdictRequest
 from schemas.telemetry import redact
 from schemas.workflows import ChallengeRequest, WorkflowRequest
-from services.agents_orch.src.client import CRITIC_PROMPT, PROMPT, Services
+from services.agents_orch.src.client import CRITIC_PROMPT, GAP_PROMPT, PROMPT, Services
 from services.agents_orch.src.workflow import SCORERS, Run, Workflow, serialize
 from services.scorer_verdict.src.engine import Rules, decide, load_rules
 
@@ -112,7 +112,8 @@ def replay(records: list[TraceRecord], rules_path: Path | None = None) -> dict[s
     issues: list[str] = []
     if versions["debate_prompt_sha256"] != sha256(PROMPT.encode()).hexdigest():
         issues.append("Recorded debate prompt differs from this deployment")
-    if critic_version is not None and critic_version != sha256(CRITIC_PROMPT.encode()).hexdigest():
+    extractive_prompt = "f36504d792b21f31aba445e4b66807280cc28db2e9e27f97fb4213e7da4433d2"
+    if critic_version not in (None, extractive_prompt, sha256((CRITIC_PROMPT + GAP_PROMPT).encode()).hexdigest()):
         issues.append("Recorded Critic prompt differs from this deployment")
     steps: list[str] = []
     challenge_results: list[dict] = []
@@ -133,7 +134,8 @@ def replay(records: list[TraceRecord], rules_path: Path | None = None) -> dict[s
             if missing:
                 issues.append("Missing trace steps: " + ", ".join(map(str, sorted(missing))))
             service = RecordedServices([row for step, row in tables.items() if first <= step <= last], rules)
-            return service, Workflow(service, Path("."), legacy_role_payloads=critic_version is None)
+            return service, Workflow(service, Path("."), legacy_role_payloads=critic_version is None,
+                                     replay_extractive_review=critic_version == extractive_prompt)
 
         end = int(str(finished.input["last_step"]))
         service, workflow = replay_segment(1, end)

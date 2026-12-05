@@ -213,10 +213,11 @@ def paused_action(run_id: str, status: str, last: dict[str, Any]) -> None:
                 st.rerun()
     elif status == "needs_approval":
         requested = last.get("requested_budget") or {}
-        st.warning("The workflow needs approval to use a higher budget.")
+        st.warning("Approve these limits to continue.")
         if requested:
             st.write(f"{requested['steps']} steps · {requested['tokens']:,} reserved tokens · "
                      f"up to ${requested['cost_usd']:.2f}")
+            st.caption("These are upper limits. Local model calls have no API charge.")
         yes, no = st.columns(2)
         for col, label, approved in ((yes, "Approve budget", True), (no, "Decline", False)):
             if col.button(label, key=f"{label}-{run_id}"):

@@ -16,6 +16,7 @@ from schemas.workflows import WorkflowRequest
 Response = TypeVar("Response", bound=BaseModel)
 PROMPT = (Path(__file__).resolve().parents[3] / "prompts/debate_v1.txt").read_text(encoding="utf-8")
 CRITIC_PROMPT = (Path(__file__).resolve().parents[3] / "prompts/critic_v1.txt").read_text(encoding="utf-8")
+GAP_PROMPT = (Path(__file__).resolve().parents[3] / "prompts/gap_critic_v1.txt").read_text(encoding="utf-8")
 
 
 class OllamaReply(BaseModel):
@@ -107,12 +108,19 @@ class Services:
 
     def model(self, role: str, payload: dict, result_type: type[Response]) -> Response:
         data = self._narrow_evidence(payload)
+        system = PROMPT
         if role == "Critic":
             claim = payload["claim"]
-            data = {"statement": claim["statement"], "excerpt": claim["quote"]}
+            data = {"statement": claim["statement"], "excerpt": claim["quote"], "idea": payload["idea"]}
+            if payload.get("review_type") == "gap":
+                system = GAP_PROMPT
+            else:
+                system = CRITIC_PROMPT
+                data.update({key: payload[key] for key in ("review_type", "dimension", "challenged_claim")
+                             if key in payload})
         response = self.post("OLLAMA_BASE_URL", "/api/chat", {
             "model": os.getenv("OLLAMA_MODEL") or "llama3.2:3b",
-            "messages": [{"role": "system", "content": CRITIC_PROMPT if role == "Critic" else PROMPT},
+            "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": json.dumps({"role": role, **data}, ensure_ascii=False)}],
             "format": result_type.model_json_schema(), "stream": False,
             "options": {"temperature": 0, "num_predict": 850, "num_ctx": 4096},
