@@ -113,7 +113,8 @@ def replay(records: list[TraceRecord], rules_path: Path | None = None) -> dict[s
     if versions["debate_prompt_sha256"] != sha256(PROMPT.encode()).hexdigest():
         issues.append("Recorded debate prompt differs from this deployment")
     extractive_prompt = "f36504d792b21f31aba445e4b66807280cc28db2e9e27f97fb4213e7da4433d2"
-    if critic_version not in (None, extractive_prompt, CRITIC_PROMPTS_HASH):
+    previous_critic = "e071c897970cfdfb46fd85e671cecfe6ad57f9291d993d338fee2f3d2108e5c9"
+    if critic_version not in (None, extractive_prompt, previous_critic, CRITIC_PROMPTS_HASH):
         issues.append("Recorded Critic prompt differs from this deployment")
     steps: list[str] = []
     challenge_results: list[dict] = []
@@ -135,7 +136,8 @@ def replay(records: list[TraceRecord], rules_path: Path | None = None) -> dict[s
                 issues.append("Missing trace steps: " + ", ".join(map(str, sorted(missing))))
             service = RecordedServices([row for step, row in tables.items() if first <= step <= last], rules)
             return service, Workflow(service, Path("."), legacy_role_payloads=critic_version is None,
-                                     replay_extractive_review=critic_version == extractive_prompt)
+                                     replay_extractive_review=critic_version == extractive_prompt,
+                                     replay_without_competition_check=critic_version != CRITIC_PROMPTS_HASH)
 
         end = int(str(finished.input["last_step"]))
         service, workflow = replay_segment(1, end)
