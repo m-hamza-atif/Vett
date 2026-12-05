@@ -164,6 +164,13 @@ jobs:
         env:
           IMAGE: vett-${{ matrix.image }}:${{ github.sha }}
         run: docker run --rm -i --network none --entrypoint python "$IMAGE" - < scripts/member2/check_kb_image.py
+      - name: Verify the AgenticOps baseline with a trace volume mounted
+        if: matrix.image == 'agentops'
+        env:
+          IMAGE: vett-${{ matrix.image }}:${{ github.sha }}
+        run: >-
+          docker run --rm -i --network none --tmpfs /app/data --entrypoint python "$IMAGE" -
+          < scripts/member2/check_agentops_image.py
       - name: Scan for critical vulnerabilities
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         env:

@@ -24,7 +24,7 @@ from .store import Traces
 
 LOG = logging.getLogger(__name__)
 STEP = re.compile(r"[a-zA-Z0-9._:-]{1,100}")
-SNAPSHOT = Path(__file__).resolve().parents[3] / "data/cards_snapshot.jsonl"
+SNAPSHOT = Path(os.getenv("AGENTOPS_SNAPSHOT_PATH") or Path(__file__).resolve().parents[3] / "data/cards_snapshot.jsonl")
 
 
 def key(name: str) -> str:

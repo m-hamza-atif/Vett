@@ -59,3 +59,7 @@
 ## AI integration follow-up
 
 - December 5, 2026. Codex reproduced the retrieval and citation issues from the platform handoff, updated passage selection and role instructions, and added regression tests for preserving relevant text and literal citations. The live smoke checks scored ideas, evidence-backed discovery and challenge versioning with the existing verdict gates.
+
+## AgenticOps drift baseline repair
+
+- December 5, 2026. Huzaima asked Codex to verify and publish the AgenticOps drift-baseline repair. Codex confirmed that the trace mount masked the bundled baseline, used a separate image directory for the baseline, and added a mounted-path regression check to the AgenticOps image job. In an isolated container test, the drift route measured the packaged 1,774-card baseline against fixture KB responses. A second container read the same trace from PostgreSQL and the mounted JSONL file. Ruff and Actionlint passed. Peer review is pending.
