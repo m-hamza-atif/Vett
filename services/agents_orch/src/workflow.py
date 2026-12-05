@@ -17,7 +17,7 @@ from schemas.scoring import ScoreRequest, VerdictRequest
 from schemas.telemetry import redact
 from schemas.usage import ModelUsage, usage
 from schemas.workflows import Budget, ChallengeRequest, Stage, WorkflowRequest
-from .client import CRITIC_PROMPT, PROMPT, Services
+from .client import CRITIC_PROMPTS_HASH, PROMPT, Services
 from .guardrails import Claim, check, safe_evidence
 from .models import ChallengeExcerpts, Critique, FeasibilityAssessment, Objection, Objections, Proposal, Proposals
 
@@ -60,11 +60,12 @@ class Run:
 
 class Workflow:
     def __init__(self, services: Services, buffer: Path, *, record_context: bool = False,
-                 legacy_role_payloads: bool = False) -> None:
+                 legacy_role_payloads: bool = False, replay_extractive_review: bool = False) -> None:
         self.services = services
         self.buffer = buffer
         self.record_context = record_context
         self.legacy_role_payloads = legacy_role_payloads
+        self.replay_extractive_review = replay_extractive_review
         self.trace_lock = RLock()
 
     def persist_trace(self, record: TraceRecord) -> None:
@@ -156,7 +157,7 @@ class Workflow:
                          lambda: self.services.model(role, payload, result_type), tokens=5000)
 
     def review(self, run: Run, idea: str, claim: Claim, evidence: list[EvidenceItem],
-               *, extractive: bool = False) -> bool:
+               *, gap: bool = False, challenge: ChallengeRequest | None = None) -> bool:
         if not check(claim, evidence):
             return False
         items = [item.model_copy(update={"quote": claim.quote}) for item in evidence
@@ -166,15 +167,18 @@ class Workflow:
                            "problem or manual workflow described in the claim, not whether the proposed solution works."}
         if self.legacy_role_payloads:
             payload["task"] = "Does the exact quotation substantiate this factual claim about the idea?"
+        elif not self.replay_extractive_review:
+            payload["review_type"] = "challenge" if challenge else "gap" if gap else "claim"
+            if challenge:
+                payload.update(dimension=challenge.dimension, challenged_claim=challenge.claim)
         try:
             supported = self.model(run, "Critic", payload, Critique).supported
         except BudgetExhausted:
             raise
         except Exception:
             return False
-        # A finding stated as the source's verbatim description adds no factual claims
-        # for the semantic check to infer. The citation was checked above.
-        return supported or (extractive and not self.legacy_role_payloads
+        # Reproduce historical decisions with their recorded acceptance policy.
+        return supported or (self.replay_extractive_review and (gap or challenge is not None)
                              and claim.statement.strip() == claim.quote.strip())
 
     def discover(self, run: Run) -> list[Proposal]:
@@ -216,7 +220,7 @@ class Workflow:
                 break
             proposals = kept
         return [item for item in proposals[:2]
-                if self.review(run, item.description, item.gap, evidence, extractive=True)]
+                if self.review(run, item.description, item.gap, evidence, gap=True)]
 
     def niches(self, run: Run) -> list[dict]:
         try:
@@ -341,7 +345,7 @@ class Workflow:
         self.decision(run, "workflow-context", "workflow_context", {
             "mode": run.mode, "request": run.request.model_dump(mode="json"), "answer": run.answer,
             "debate_prompt_sha256": sha256(PROMPT.encode()).hexdigest(),
-            "critic_prompt_sha256": sha256(CRITIC_PROMPT.encode()).hexdigest(),
+            "critic_prompt_sha256": CRITIC_PROMPTS_HASH,
             "rubric_version": os.getenv("VETT_RUBRIC_VERSION", "v1"),
             "ollama_model": os.getenv("OLLAMA_MODEL") or "llama3.2:3b",
         })
@@ -381,7 +385,7 @@ class Workflow:
         candidates = self.skeptic(run, idea, previous.evidence, request)
         supported = [item for item in candidates[:4] if item.dimension == request.dimension
                      and (item.dimension, item.claim.evidence_id, item.claim.quote) not in seen
-                     and self.review(run, idea, item.claim, previous.evidence, extractive=True)]
+                     and self.review(run, idea, item.claim, previous.evidence, challenge=request)]
         if not supported:
             return next(item for item in run.verdicts if item.idea_id == request.idea_id)
         objections = existing + supported

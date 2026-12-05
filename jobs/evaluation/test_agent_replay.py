@@ -150,16 +150,19 @@ def test_discover_debate_then_validation(tmp_path):
     }
 
 
-def test_critic_accepts_only_literal_finding_when_model_disagrees(tmp_path, monkeypatch):
+def test_critic_rejection_cannot_be_overridden_by_literal_quote(tmp_path, monkeypatch):
     workflow = Workflow(PositiveReplay("happy"), tmp_path / "trace.jsonl")
     monkeypatch.setattr(workflow, "model", lambda *_: Critique(supported=False))
     run = Run("discover", WorkflowRequest(profile=example().profile))
     item = example().evidence[0].model_copy(update={"quote": "Treasurers manually check shared spreadsheets."})
     gap = Claim(statement=item.quote, evidence_id=item.evidence_id, quote=item.quote)
     unsupported = gap.model_copy(update={"statement": "The tool reduced staff hours by 70 percent."})
-    assert workflow.review(run, "A reconciliation tool", gap, [item], extractive=True)
-    assert not workflow.review(run, "A reconciliation tool", unsupported, [item], extractive=True)
+    assert not workflow.review(run, "A reconciliation tool", gap, [item], gap=True)
+    assert not workflow.review(run, "A reconciliation tool", unsupported, [item], gap=True)
     assert not workflow.review(run, "A reconciliation tool", gap, [item])
+    challenge = ChallengeRequest(run_id=run.id, idea_id="test", dimension="competition",
+                                 claim="The competing product already supports reconciliation.")
+    assert not workflow.review(run, "A reconciliation tool", gap, [item], challenge=challenge)
 
 
 def test_challenge_objection_uses_the_cited_fact(tmp_path, monkeypatch):

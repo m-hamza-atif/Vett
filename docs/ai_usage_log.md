@@ -59,6 +59,7 @@
 ## AI integration follow-up
 
 - December 5, 2026. Codex reproduced the retrieval and citation issues from the platform handoff, updated passage selection and role instructions, and added regression tests for preserving relevant text and literal citations. The live smoke checks scored ideas, evidence-backed discovery and challenge versioning with the existing verdict gates.
+- December 5, 2026. Codex revised the Critic after Kubernetes verification exposed irrelevant but literal citations. Discover and Challenge now require the Critic to confirm relevance in context after citation verification. Recorded runs retain their original replay policy. Hamza reviewed the calibration labels, and the sweep selected the existing thresholds and weights.
 
 ## AgenticOps drift baseline repair
 
