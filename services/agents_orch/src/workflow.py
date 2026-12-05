@@ -17,7 +17,7 @@ from schemas.scoring import ScoreRequest, VerdictRequest
 from schemas.telemetry import redact
 from schemas.usage import ModelUsage, usage
 from schemas.workflows import Budget, ChallengeRequest, Stage, WorkflowRequest
-from .client import CRITIC_PROMPT, GAP_PROMPT, PROMPT, Services
+from .client import CRITIC_PROMPTS_HASH, PROMPT, Services
 from .guardrails import Claim, check, safe_evidence
 from .models import ChallengeExcerpts, Critique, FeasibilityAssessment, Objection, Objections, Proposal, Proposals
 
@@ -345,7 +345,7 @@ class Workflow:
         self.decision(run, "workflow-context", "workflow_context", {
             "mode": run.mode, "request": run.request.model_dump(mode="json"), "answer": run.answer,
             "debate_prompt_sha256": sha256(PROMPT.encode()).hexdigest(),
-            "critic_prompt_sha256": sha256((CRITIC_PROMPT + GAP_PROMPT).encode()).hexdigest(),
+            "critic_prompt_sha256": CRITIC_PROMPTS_HASH,
             "rubric_version": os.getenv("VETT_RUBRIC_VERSION", "v1"),
             "ollama_model": os.getenv("OLLAMA_MODEL") or "llama3.2:3b",
         })

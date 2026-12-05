@@ -13,7 +13,7 @@ from schemas import DimensionScore, EvidenceItem, TraceRecord, VerdictResult
 from schemas.scoring import ScoreRequest, VerdictRequest
 from schemas.telemetry import redact
 from schemas.workflows import ChallengeRequest, WorkflowRequest
-from services.agents_orch.src.client import CRITIC_PROMPT, GAP_PROMPT, PROMPT, Services
+from services.agents_orch.src.client import CRITIC_PROMPTS_HASH, PROMPT, Services
 from services.agents_orch.src.workflow import SCORERS, Run, Workflow, serialize
 from services.scorer_verdict.src.engine import Rules, decide, load_rules
 
@@ -113,7 +113,7 @@ def replay(records: list[TraceRecord], rules_path: Path | None = None) -> dict[s
     if versions["debate_prompt_sha256"] != sha256(PROMPT.encode()).hexdigest():
         issues.append("Recorded debate prompt differs from this deployment")
     extractive_prompt = "f36504d792b21f31aba445e4b66807280cc28db2e9e27f97fb4213e7da4433d2"
-    if critic_version not in (None, extractive_prompt, sha256((CRITIC_PROMPT + GAP_PROMPT).encode()).hexdigest()):
+    if critic_version not in (None, extractive_prompt, CRITIC_PROMPTS_HASH):
         issues.append("Recorded Critic prompt differs from this deployment")
     steps: list[str] = []
     challenge_results: list[dict] = []
