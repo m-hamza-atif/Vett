@@ -88,8 +88,11 @@ def preflight(directory: Path) -> None:
     write_json(directory / "ollama.json", {"version": version, "models": installed})
     if version != "0.32.4" or installed.get("nomic-embed-text:latest") != EMBED_DIGEST:
         raise RuntimeError("The existing Ollama runtime or embedding model differs from the retrieval baseline")
-    if "llama3.2:3b" not in installed:
-        raise RuntimeError("The configured generation model is missing from local Ollama")
+    runtime = dict(line.split("=", 1) for line in (ROOT / "k8s/runtime.env").read_text(encoding="utf-8").splitlines()
+                   if line and not line.startswith("#"))
+    missing = {runtime[key] for key in ("OLLAMA_MODEL", "SCORER_OLLAMA_MODEL")} - installed.keys()
+    if missing:
+        raise RuntimeError("Import the configured Ollama models before deployment: " + ", ".join(sorted(missing)))
     registry = run("docker", "exec", "vett-control-plane", "cat",
                    "/etc/containerd/certs.d/localhost:5001/hosts.toml", capture=True).stdout
     if "http://vett-kind-registry:5000" not in registry:

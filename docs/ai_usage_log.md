@@ -61,6 +61,7 @@
 - December 5, 2026. Codex reproduced the retrieval and citation issues from the platform handoff, updated passage selection and role instructions, and added regression tests for preserving relevant text and literal citations. The live smoke checks scored ideas, evidence-backed discovery and challenge versioning with the existing verdict gates.
 - December 5, 2026. Codex revised the Critic after Kubernetes verification exposed irrelevant but literal citations. Discover and Challenge now require the Critic to confirm relevance in context after citation verification. Recorded runs retain their original replay policy. Hamza reviewed the calibration labels, and the sweep selected the existing thresholds and weights.
 - December 6, 2026. Codex added a competition citation check and tightened the Critic instructions after a Kubernetes challenge accepted a generic marketing benefit. A regression checks that the reported excerpt keeps the verdict unchanged and a concrete competing capability advances it.
+- December 6, 2026. Codex updated the competition check to use the specific challenged feature as context, verified the local merged model import, and configured Kubernetes to select the trained scorer separately from the debate model.
 
 ## AgenticOps drift baseline repair
 

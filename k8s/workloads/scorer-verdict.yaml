@@ -41,7 +41,7 @@ spec:
                 configMapKeyRef: {name: vett-runtime, key: OLLAMA_BASE_URL}
             - name: OLLAMA_MODEL
               valueFrom:
-                configMapKeyRef: {name: vett-runtime, key: OLLAMA_MODEL}
+                configMapKeyRef: {name: vett-runtime, key: SCORER_OLLAMA_MODEL}
             - name: SCOUTS_URL
               valueFrom:
                 configMapKeyRef: {name: vett-runtime, key: SCOUTS_URL}
