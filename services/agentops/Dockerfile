@@ -19,8 +19,8 @@ COPY services/scorer_verdict/src/engine.py ./services/scorer_verdict/src/engine.
 COPY config/verdict_rules.yaml ./config/verdict_rules.yaml
 COPY prompts/debate_v1.txt ./prompts/debate_v1.txt
 COPY prompts/critic_v1.txt ./prompts/critic_v1.txt
-COPY data/cards_snapshot.jsonl ./data/cards_snapshot.jsonl
-ENV PATH="/app/.venv/bin:${PATH}" PYTHONUNBUFFERED=1
+COPY data/cards_snapshot.jsonl ./baseline/cards_snapshot.jsonl
+ENV PATH="/app/.venv/bin:${PATH}" PYTHONUNBUFFERED=1 AGENTOPS_SNAPSHOT_PATH=/app/baseline/cards_snapshot.jsonl
 USER vett
 EXPOSE 8000
 CMD ["uvicorn", "services.agentops.src.app:app", "--host", "0.0.0.0", "--port", "8000"]
