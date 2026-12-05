@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from pathlib import Path
 from typing import TypeVar
 
@@ -7,12 +8,14 @@ import httpx
 from pydantic import BaseModel, TypeAdapter
 
 from schemas import DimensionScore, EvidenceItem, TraceRecord, VerdictResult
+from schemas.passages import relevant_passage, terms
 from schemas.scoring import ScoreRequest, VerdictRequest
 from schemas.usage import capture, usage
 from schemas.workflows import WorkflowRequest
 
 Response = TypeVar("Response", bound=BaseModel)
 PROMPT = (Path(__file__).resolve().parents[3] / "prompts/debate_v1.txt").read_text(encoding="utf-8")
+CRITIC_PROMPT = (Path(__file__).resolve().parents[3] / "prompts/critic_v1.txt").read_text(encoding="utf-8")
 
 
 class OllamaReply(BaseModel):
@@ -50,9 +53,32 @@ class Services:
         return os.environ[setting].rstrip("/") + path
 
     def search(self, query: str) -> list[EvidenceItem]:
-        return TypeAdapter(list[EvidenceItem]).validate_python(
-            self.post("KB_URL", "/search", {"query": query[:2000], "limit": 12})
-        )
+        # Lead with the problem and proposed workflow. Later scope constraints
+        # (such as excluded integrations) are useful for scoring but can skew retrieval.
+        sentences = re.split(r"(?<=[.!?])\s+", query.strip(), maxsplit=2)
+        focus = " ".join(sentences[:2])
+        adapter: TypeAdapter[list[EvidenceItem]] = TypeAdapter(list[EvidenceItem])
+        request = {"query": focus[:2000], "limit": 12}
+        results = adapter.validate_python(self.post("KB_URL", "/search", request))
+        if not results or len({item.source for item in results[:8]}) >= 2:
+            return results
+        subject = terms(focus)
+        supplemental: list[EvidenceItem] = []
+        for source in ("hn", "github", "yc"):
+            if source == results[0].source:
+                continue
+            try:
+                options = adapter.validate_python(
+                    self.post("KB_URL", "/search", {**request, "source": source, "limit": 4})
+                )
+            except (httpx.HTTPError, ValueError):
+                continue
+            match = next((item for item in options if len(subject & terms(item.quote)) >= 3), None)
+            if match is not None:
+                supplemental.append(match)
+        existing = {item.evidence_id for item in supplemental}
+        combined = [*results[:4], *supplemental, *(item for item in results[4:] if item.evidence_id not in existing)]
+        return combined[:12]
 
     def search_for(self, query: str, workflow: WorkflowRequest) -> list[EvidenceItem]:
         from .retrieval_cache import cached_search
@@ -72,16 +98,21 @@ class Services:
     def _narrow_evidence(self, payload: dict) -> dict:
         values = payload.copy()
         if "evidence" in values:
+            topic = str(values.get("challenged_claim") or values.get("idea") or values.get("niche") or "")
             values["evidence"] = [
-                {**item, "quote": item["quote"][:500]} for item in values["evidence"][:8]
+                {**item, "quote": relevant_passage(item["quote"], topic, 500)}
+                for item in values["evidence"][:8]
             ]
         return values
 
     def model(self, role: str, payload: dict, result_type: type[Response]) -> Response:
         data = self._narrow_evidence(payload)
+        if role == "Critic":
+            claim = payload["claim"]
+            data = {"statement": claim["statement"], "excerpt": claim["quote"]}
         response = self.post("OLLAMA_BASE_URL", "/api/chat", {
             "model": os.getenv("OLLAMA_MODEL") or "llama3.2:3b",
-            "messages": [{"role": "system", "content": PROMPT},
+            "messages": [{"role": "system", "content": CRITIC_PROMPT if role == "Critic" else PROMPT},
                          {"role": "user", "content": json.dumps({"role": role, **data}, ensure_ascii=False)}],
             "format": result_type.model_json_schema(), "stream": False,
             "options": {"temperature": 0, "num_predict": 850, "num_ctx": 4096},

@@ -24,6 +24,15 @@ class Objections(BaseModel):
     objections: list[Objection] = Field(max_length=12)
 
 
+class ChallengeExcerpt(BaseModel):
+    evidence_id: str
+    quote: str = Field(min_length=12, max_length=600)
+
+
+class ChallengeExcerpts(BaseModel):
+    objections: list[ChallengeExcerpt] = Field(max_length=4)
+
+
 class FeasibilityAssessment(BaseModel):
     estimated_hours: float = Field(ge=0, le=10000)
     risk_blocker: Claim | None = None

@@ -5,9 +5,11 @@ import httpx
 import pytest
 
 from schemas.scoring import ScoreRequest
-from schemas.workflows import Budget, WorkflowRequest
+from schemas.workflows import Budget, ChallengeRequest, WorkflowRequest
 from services.agents_orch.src.guardrails import Claim, check
-from services.agents_orch.src.models import Critique, FeasibilityAssessment, Objection, Objections, Proposal, Proposals
+from services.agents_orch.src.models import (
+    ChallengeExcerpt, ChallengeExcerpts, Critique, FeasibilityAssessment, Objection, Objections, Proposal, Proposals,
+)
 from services.agents_orch.src.workflow import Run, Workflow
 from services.scorer_verdict.src import scoring
 from services.scorer_verdict.src.engine import decide
@@ -146,3 +148,33 @@ def test_discover_debate_then_validation(tmp_path):
     assert {row["agent"] for row in traces if row["tool"] == "score"} == {
         "Demand and Pain", "Competition and Differentiation", "Feasibility", "Risk and Learning"
     }
+
+
+def test_critic_accepts_only_literal_finding_when_model_disagrees(tmp_path, monkeypatch):
+    workflow = Workflow(PositiveReplay("happy"), tmp_path / "trace.jsonl")
+    monkeypatch.setattr(workflow, "model", lambda *_: Critique(supported=False))
+    run = Run("discover", WorkflowRequest(profile=example().profile))
+    item = example().evidence[0].model_copy(update={"quote": "Treasurers manually check shared spreadsheets."})
+    gap = Claim(statement=item.quote, evidence_id=item.evidence_id, quote=item.quote)
+    unsupported = gap.model_copy(update={"statement": "The tool reduced staff hours by 70 percent."})
+    assert workflow.review(run, "A reconciliation tool", gap, [item], extractive=True)
+    assert not workflow.review(run, "A reconciliation tool", unsupported, [item], extractive=True)
+    assert not workflow.review(run, "A reconciliation tool", gap, [item])
+
+
+def test_challenge_objection_uses_the_cited_fact(tmp_path, monkeypatch):
+    workflow = Workflow(PositiveReplay("happy"), tmp_path / "trace.jsonl")
+    run = Run("validate", WorkflowRequest(profile=example().profile))
+    item = example().evidence[0]
+    request = ChallengeRequest(run_id=run.id, idea_id="test", dimension="competition",
+                               claim="A competing tool already offers the proposed feature.")
+
+    def excerpts(_, role, payload, result_type):
+        assert role == "Skeptic" and result_type is ChallengeExcerpts
+        assert payload["challenged_claim"] == request.claim and payload["dimension"] == "competition"
+        return ChallengeExcerpts(objections=[ChallengeExcerpt(evidence_id=item.evidence_id, quote=item.quote)])
+
+    monkeypatch.setattr(workflow, "model", excerpts)
+    [objection] = workflow.skeptic(run, "A calendar tool", [item], request)
+    assert objection.dimension == "competition"
+    assert objection.claim.statement == objection.claim.quote == item.quote

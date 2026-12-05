@@ -18,6 +18,7 @@ COPY services/agents_orch/src ./services/agents_orch/src
 COPY services/scorer_verdict/src/engine.py ./services/scorer_verdict/src/engine.py
 COPY config/verdict_rules.yaml ./config/verdict_rules.yaml
 COPY prompts/debate_v1.txt ./prompts/debate_v1.txt
+COPY prompts/critic_v1.txt ./prompts/critic_v1.txt
 COPY data/cards_snapshot.jsonl ./data/cards_snapshot.jsonl
 ENV PATH="/app/.venv/bin:${PATH}" PYTHONUNBUFFERED=1
 USER vett
