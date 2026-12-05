@@ -116,6 +116,7 @@ class Services:
     def model(self, role: str, payload: dict, result_type: type[Response]) -> Response:
         data = self._narrow_evidence(payload)
         system = PROMPT
+        message = {"role": role, **data}
         if role == "Critic":
             claim = payload["claim"]
             data = {"statement": claim["statement"], "excerpt": claim["quote"], "idea": payload["idea"]}
@@ -123,14 +124,15 @@ class Services:
                 system = GAP_PROMPT
             elif payload.get("review_type") == "challenge":
                 system = CHALLENGE_PROMPT
-                data.pop("statement")
-                data.update(dimension=payload["dimension"], challenged_claim=payload["challenged_claim"])
+                data = {"idea": payload["idea"], "dimension": payload["dimension"],
+                        "challenged_claim": payload["challenged_claim"], "excerpt": claim["quote"]}
             else:
                 system = CRITIC_PROMPT
+            message = data
         response = self.post("OLLAMA_BASE_URL", "/api/chat", {
             "model": os.getenv("OLLAMA_MODEL") or "llama3.2:3b",
             "messages": [{"role": "system", "content": system},
-                         {"role": "user", "content": json.dumps({"role": role, **data}, ensure_ascii=False)}],
+                         {"role": "user", "content": json.dumps(message, ensure_ascii=False)}],
             "format": result_type.model_json_schema(), "stream": False,
             "options": {"temperature": 0, "num_predict": 850, "num_ctx": 4096},
         }, timeout=120)
