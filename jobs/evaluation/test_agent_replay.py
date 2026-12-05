@@ -181,3 +181,37 @@ def test_challenge_objection_uses_the_cited_fact(tmp_path, monkeypatch):
     [objection] = workflow.skeptic(run, "A calendar tool", [item], request)
     assert objection.dimension == "competition"
     assert objection.claim.statement == objection.claim.quote == item.quote
+
+
+def test_competition_challenge_requires_workflow_evidence(tmp_path, monkeypatch):
+    workflow = Workflow(PositiveReplay("happy"), tmp_path / "trace.jsonl")
+    request = example()
+    idea = "Track conference attendee interactions and follow-up status."
+    run = Run("validate", WorkflowRequest(profile=request.profile, idea=idea), id=request.run_id)
+    marketing = "making relationship-driven growth scalable"
+    capability = "Pavoot keeps attendee interactions and follow-up connected in one place."
+    item = request.evidence[0]
+    request.evidence[0] = item.model_copy(update={"quote": f"{capability} The goal is {marketing}."})
+    run.validations[request.idea_id] = request
+    run.initial_scores[request.idea_id] = request.scores
+    run.accepted_objections[request.idea_id] = []
+    original = decide(request, RULES)
+    run.verdicts = [original]
+    challenge = ChallengeRequest(run_id=run.id, idea_id=request.idea_id, dimension="competition",
+                                 claim=f"Does Pavoot already track attendee interactions? {marketing}")
+    excerpts = iter((marketing, capability))
+
+    def model(_, role, payload, result_type):
+        if result_type is ChallengeExcerpts:
+            return ChallengeExcerpts(objections=[ChallengeExcerpt(evidence_id=item.evidence_id,
+                                                                   quote=next(excerpts))])
+        assert result_type is Critique
+        assert payload["claim"]["quote"] == capability
+        return Critique(supported=True)
+
+    monkeypatch.setattr(workflow, "model", model)
+    assert workflow.challenge(run, challenge) == original
+    updated = workflow.challenge(run, challenge)
+    assert updated.version == original.version + 1
+    competition = next(score for score in updated.scores if score.dimension == "competition")
+    assert competition.score == 1.5
