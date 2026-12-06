@@ -1,9 +1,15 @@
-# ADR 003 · Single external network exit
+# ADR 003 ? Single external network exit
 
-**Status:** Implemented in service code and Kubernetes manifests. See Phase 3 execution evidence for observed enforcement.
+**Status** Implemented in Kubernetes and verified on the deployed platform. [Phase 3 evidence](../member2/PHASE3.md)
 
-The scouts service owns public HTTP fetching and the fixed hosted model endpoint. Public fetching checks the domain and robots rules, applies rate limits, caches responses, and cleans external text. The hosted scorer call goes through the same outbound client to Groq's fixed endpoint. Other services call internal APIs and the configured local Ollama host.
+**Context** The system needs public evidence and a hosted scoring fallback. Most workloads need only internal APIs, DNS or local Ollama.
 
-Centralizing egress gives one place to review allowed external destinations and handle provider credentials. Retrieved text is untrusted throughout the workflow. The Critic verifies citation IDs and quotes before accepting evidence-backed objections.
+**Options** Allow public connections from each service that needs them, or route public HTTP and hosted scoring through scouts.
 
-The Kubernetes policy defaults to denying ingress and egress. It permits CoreDNS and named peers on the required ports. Three application workloads and the evaluation Job can reach the single verified Windows Ollama address on TCP 11434. Only the scouts Deployment can reach public IPv4 addresses over HTTP(S). The scheduled ingestion pod calls scouts and the KB internally. Enforcement is checked from the real workloads against one resolved destination, with positive HTTPS and denied TCP outcomes recorded separately.
+**Decision** Use scouts as the only application workload with public HTTP(S) egress. Its client applies domain and robots checks, rate limits, caching and cleanup to public fetching, and sends fallback scoring to the fixed Groq endpoint. Kubernetes uses default-deny policies and allows DNS, named peers and the verified local Ollama address where needed.
+
+**Why** One outbound client centralizes destination review and provider credentials. Verification against the same resolved public destination recorded allowed HTTPS from scouts and a denied TCP connection from the orchestrator. [Saved verification](../screenshots/network-policy-blocked.png)
+
+**Cost** Public requests depend on scouts. Changes to internal peers, ports or the host Ollama address require coordinated NetworkPolicy and runtime configuration updates.
+
+**AI use** The AI-usage log records assistance preparing the decision records, implementing outbound controls and verifying Calico. [AI-usage log](../ai_usage_log.md)

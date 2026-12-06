@@ -1,9 +1,15 @@
-# ADR 002 · Deterministic verdict engine
+# ADR 002 ? Deterministic verdict engine
 
-**Status:** Implemented. Calibration awaits joint labels.
+**Status** Implemented. The reviewed PR #8 calibration retained the original thresholds and weights.
 
-The scorer produces six evidence-backed scores with confidence estimates. The Python engine checks source coverage, feasibility, blockers and duplicates, then applies the goal weights, threshold, floor and confidence rules from `config/verdict_rules.yaml`. Perturbation runs show where the decision flips. The engine can propose score changes that make a GO possible.
+**Context** Evidence-backed scoring needs source coverage, feasibility and other gates, plus repeatable decisions for the same scores and rules.
 
-The engine reproduces a verdict from the same input and rule version. The assignment example scores 70.5 and becomes PIVOT when the feasibility weight is reduced, so Vett marks it BORDERLINE. Unit tests cover the gates and boundary behavior.
+**Options** Have the model choose the final verdict or apply a versioned deterministic engine to the model's dimension scores.
 
-Rule changes require a calibration report and a reviewable configuration change. The tuning job reports GO on human NO-GO separately. The current configuration uses the assignment's initial values.
+**Decision** Use Python to check source coverage, feasibility, blockers and duplicates, then apply goal weights, the threshold, floors and confidence rules from [the verdict configuration](../../config/verdict_rules.yaml). Perturbation runs show where the decision flips, and the engine can suggest score changes that would permit GO.
+
+**Why** The same inputs and rule version reproduce the verdict. The assignment's worked example scores 70.5 and becomes PIVOT under a reduced feasibility weight, so Vett marks it BORDERLINE. Unit tests cover gates and boundaries.
+
+**Cost** Rule changes need a reviewable configuration change and calibration. The retained settings agreed with 9 of 20 human labels, with zero GO predictions on human NO-GO cases and three GO predictions on human insufficient-evidence cases. The calibration had no independent holdout. [PR #8](https://github.com/m-hamza-atif/Vett/pull/8)
+
+**AI use** The AI-usage log records assistance preparing the decision records, implementing the rules and preparing calibration. Hamza reviewed the human labels. [AI-usage log](../ai_usage_log.md)

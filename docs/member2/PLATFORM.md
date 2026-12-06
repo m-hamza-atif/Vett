@@ -1,5 +1,7 @@
 # Phase 1 local platform
 
+This runbook covers the original Kind and Calico foundation. The seven-service deployment and final Jenkins delivery are recorded in the [Phase 3 runbook](PHASE3.md).
+
 From the Vett root, start Docker Desktop with Linux containers. Use Python 3.12, uv and kubectl on PATH. The detached launcher reuses Kind on PATH or downloads and checksum-verifies the pinned Windows x64 Kind executable in the ignored runner directory. Ollama is needed for retrieval only. The runner reuses the local endpoint's embedding model when available and can fetch it through the running local Ollama service. The pure-Python checks use the repository lockfile.
 
 ```powershell
@@ -8,7 +10,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\member2\Start-
 
 `Platform` runs the cluster checks, schema validation, model setup and retrieval in sequence. Use `-Mode Cluster` for Kind and manifest checks, `-Mode Retrieval` for the retrieval gate, or `-Mode Checks` for Ruff, mypy and offline application tests. To point retrieval at a separately managed Ollama instance, set `OLLAMA_BASE_URL` before launch and make `nomic-embed-text` available there.
 
-The Kind bootstrap creates `vett` with one control-plane node, no kindnet, and the Calico CNI. It publishes the registry on `127.0.0.1:5001`, joins it to the Kind Docker network and configures the node to pull `localhost:5001/<image>:<tag>`. The host port `127.0.0.1:8080` maps to node port 30080 for the future ingress. The bootstrap creates `idea-validator` and runs a short-lived pod pulled from the registry that resolves `kubernetes.default.svc.cluster.local`. The full application and its NetworkPolicies are Phase 3 work. [Kind local registry](https://kind.sigs.k8s.io/docs/user/local-registry/) [Calico on Kind](https://docs.tigera.io/calico/latest/getting-started/kubernetes/kind)
+The Kind bootstrap creates `vett` with one control-plane node, no kindnet, and the Calico CNI. It publishes the registry on `127.0.0.1:5001`, joins it to the Kind Docker network and configures the node to pull `localhost:5001/<image>:<tag>`. The host port `127.0.0.1:8080` maps to node port 30080 for the ingress. The bootstrap creates `idea-validator` and runs a short-lived pod pulled from the registry that resolves `kubernetes.default.svc.cluster.local`. Phase 3 added the full application and its NetworkPolicies. [Kind local registry](https://kind.sigs.k8s.io/docs/user/local-registry/) [Calico on Kind](https://docs.tigera.io/calico/latest/getting-started/kubernetes/kind)
 
 ## Monitor or resume from PowerShell
 

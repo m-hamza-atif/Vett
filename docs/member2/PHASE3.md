@@ -1,5 +1,7 @@
 # Phase 3 Kubernetes and Jenkins runbook
 
+Jenkins `vett-delivery` build #6 succeeded at published application revision `822a3a67b27707a853ca4aa0e2be479385d29596`. Seven image digests matched, nine workloads were Ready, five PVCs were Bound, and authenticated ingress, SSE, persistence and Calico passed. Historical `vett-rehearsal` build #3 recorded the deliberately failed image exercise. See the [final handover](IMPLEMENTATION_HANDOVER.md) and [saved screenshot captions](../screenshots/checklist.md).
+
 ## Starting Vett
 
 Start Docker Desktop in Linux-container mode and the existing Ollama runtime. For the Vett cluster, use the private kubeconfig at `.artifacts/member2/state/kind-vett.kubeconfig`. The [platform runbook](PLATFORM.md) covers recovering Kind and Calico if they have stopped. The Compose stack and its volumes are separate and can remain available during Kubernetes verification.
@@ -17,7 +19,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\member2\Start-Phas
 
 Kustomize hashes the runtime and verdict ConfigMaps. It reads the canonical `config/verdict_rules.yaml` outside `k8s/`. To render, use `kubectl kustomize k8s --load-restrictor LoadRestrictionsNone`. The render has placeholder image tags. Use the delivery runner to substitute the actual revision and apply it.
 
-On this Docker Desktop installation, Kind reaches Windows Ollama at `192.168.65.254:11434`. The platform runner verifies this IP against `getent ahostsv4 host.docker.internal` in the node. If the address changes, update both `k8s/runtime.env` and the exact `ollama-local` policy CIDR and revalidate. The release uses the existing `llama3.2:3b` generation model and verifies Ollama 0.32.4 and the `nomic-embed-text` digest for the retrieval baseline.
+On this Docker Desktop installation, Kind reaches Windows Ollama at `192.168.65.254:11434`. The platform runner verifies this IP against `getent ahostsv4 host.docker.internal` in the node. If the address changes, update both `k8s/runtime.env` and the exact `ollama-local` policy CIDR and revalidate. Debate uses `llama3.2:3b`. The scorer uses `llama-vett:3b`, which must be imported before deployment. The retrieval check verifies Ollama 0.32.4 and the `nomic-embed-text` digest. [Trained scorer setup](FINE_TUNED_SCORER.md)
 
 The Secrets bootstrap reads the existing ignored `.env` or generates missing local credentials. It passes data to Kubernetes on stdin and preserves existing Secrets across retries. Set optional `GROQ_API_KEY` and `GITHUB_TOKEN` before provisioning; only scouts can read them. If they are added later, recreate just `vett-hosted` through the local bootstrap and roll scouts. PostgreSQL and Redis run as their image users with authenticated probes and dedicated PVCs. Preserve the matching database credentials for initialized volumes.
 
@@ -85,4 +87,4 @@ Resume inherits successful stage outputs and the original image snapshot. Start 
 
 ## Team acceptance
 
-Platform checks and the validated retrieval baseline are separate from scored AI acceptance. The Phase 2 evidence showed scorer abstentions, zero supported Discover proposals and no advancing live challenge. Phase 3 verification uses the deployed contracts and records actual outcomes. Hamza owns scoped evidence relevance, score calibration and verdict settings. Before finalizing the report, jointly confirm human labels and sign the contribution table. Use the [cumulative screenshot checklist](../screenshots/checklist.md) and leave generated or reconstructed evidence out of the screenshot appendix.
+The live Kubernetes scorer returned HTTP 200 and identified `llama-vett:3b` in the response body and header. AgenticOps replay and persistence passed. The live positive Challenge passed, and isolated live marketing-citation relevance remains inconclusive. The team agreed on the existing implementation for submission. The before/after calibration matrices are available in Hamza's updated report. Report the historical Phase 2 and Phase 3 observations at their original revisions. [Final acceptance and contribution handover](IMPLEMENTATION_HANDOVER.md)
