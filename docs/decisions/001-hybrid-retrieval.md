@@ -1,9 +1,15 @@
-# ADR 001 · Hybrid retrieval with lexical reranking
+# ADR 001 ? Hybrid retrieval with lexical reranking
 
-**Status:** Implemented and tested on the Phase 1 snapshot.
+**Status** Implemented and tested on the Phase 1 snapshot.
 
-`kb-analyst` embeds evidence with Ollama and stores vectors in Chroma. SQLite FTS5 provides BM25 ranking and stores card metadata. Reciprocal rank fusion combines the candidate lists. A lexical overlap reranker adjusts the fused scores, and citation IDs preserve the original card and chunk.
+**Context** Demand evidence often uses different terms for the same problem. Product names and exact technical terms also matter.
 
-Demand evidence often uses different terms for the same problem. BM25 also helps with product names and exact technical terms. The locked snapshot and 20 known-item queries allow repeatable comparison. Against the 1,774-card snapshot, Recall@5 was 1.00 and MRR@5 was 0.95. The benchmark measures known-item retrieval on this corpus.
+**Options** Vector search, BM25 keyword search, or hybrid search with reranking.
 
-Updating a card requires consistent SQLite and Chroma writes. The store serializes updates within one process and skips unchanged cards. Deployment uses one writer for the persisted index. Running the quality gate needs the snapshot and an Ollama endpoint with `nomic-embed-text`.
+**Decision** Embed with Ollama and store vectors in Chroma. Use SQLite FTS5 for BM25 and card metadata. Combine the candidate lists with reciprocal rank fusion, then apply a lexical-overlap reranker. Citation IDs retain the source card and chunk.
+
+**Why** Vector similarity finds related wording and BM25 supports exact terminology. The locked 1,774-card snapshot and 20 known-item queries produced Recall@5 1.00 and MRR@5 0.95 for the implemented hybrid system.
+
+**Cost** Card updates must stay consistent across SQLite and Chroma. The deployable store serializes updates within one process and skips unchanged cards. The gate needs the snapshot and an Ollama endpoint serving `nomic-embed-text`.
+
+**AI use** The AI-usage log records assistance preparing the decision records and implementing and verifying retrieval. [AI-usage log](../ai_usage_log.md)

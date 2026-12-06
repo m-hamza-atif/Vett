@@ -1,5 +1,58 @@
 # Member 2 implementation handover
 
+## Final repository handover ? December 6, 2026
+
+All three Member 2 implementation phases are merged. The verified `origin/dev` head for this evidence handover was `26997ebd3b05c085dc099484c0c7ced1fbd1ffdd`. That revision incorporated only PR #14's controlled What-if UI screenshots after the deployed application revision. The public repository's default `main` was still the initial commit `e35c130`. [Git review and issue audit](GITHUB.md)
+
+Huzaima manually captured 16 remaining submission images. Hamza supplied the protected-dev JPEG. All 17 originals were readable and the repository copies matched their SHA-256 hashes. The inventory links each figure and records its appendix caption. PR #15 merged into the isolated demo base after Huzaima resolved the conflict. [Screenshot inventory](../screenshots/checklist.md) ? [Conflict and resolution commits](GITHUB.md#intentional-merge-conflict)
+
+## Verified deployment and serving
+
+Jenkins `vett-delivery` build #6 succeeded at `822a3a67b27707a853ca4aa0e2be479385d29596`. Seven image digests matched, nine workloads were Ready and five PVCs were Bound. Authenticated ingress, SSE, persistence and Calico passed. AgenticOps replay and persistence passed. KB drift measured 1,774 baseline and 1,774 live cards with zero card-count and source-distribution drift. The historical drift image also records insufficient samples for verdict drift. [Delivery screenshot](../screenshots/jenkins-published.png) ? [Platform runbook](PHASE3.md)
+
+The checksum-verified trained GGUF was imported as `llama-vett:3b` into the Ollama instance accessible to Kind. The real Kubernetes `/score` probe returned HTTP 200 with `llama-vett:3b` in both the body and `X-Vett-Model`. Debate used `llama3.2:3b`. Hamza needs to provide an assessor-accessible model download and confirm its permissions. [Model setup and probe](FINE_TUNED_SCORER.md)
+
+## Final Challenge acceptance
+
+| Control | Recorded result |
+| --- | --- |
+| Deterministic negative regression | Passed. The literal generic marketing quote left the verdict unchanged under the regression inputs. |
+| Live positive control on `822a3a6` | Passed. The Critic accepted the literal competing capability and version 2 ? 3 persisted with competition 1.5 ? 1.0. |
+| Original mixed-input live negative | Recorded as FAIL. The selected citation contained both concrete functionality and the generic phrase. The Critic accepted the functionality and version 1 ? 2 persisted with competition 2.0 ? 1.5. |
+| Next isolated live attempt | Budget blocked it with HTTP 409 before the Skeptic or Critic ran. Version 3 and competition 1.0 persisted. Replay matched. |
+| Final isolated attempt | The exact-citation guardrail rejected the Skeptic's truncated nonliteral quote before Critic review. Version 1 and competition 2.0 persisted, and replay matched. |
+| Isolated live marketing-citation relevance | Inconclusive. The final attempt never evaluated the literal generic phrase for relevance. The reconciled acceptance records overall BLOCKED for this reason. |
+
+Hamza and Huzaima agreed to submit the existing Challenge implementation and report the inconclusive isolated result. The earlier PR #8 positive-control relevance failure and PR #11 failed positive control remain part of the historical evidence. The original mixed result, budget rejection and final citation acceptance are preserved under the local `.artifacts/member2/results/` tree, including `final-release-822a3a6-citation-acceptance/reconciled-acceptance.json`. The team's portable report package holds the evidence index and original results.
+
+## Submission audit and ownership
+
+| Requirement | Status |
+| --- | --- |
+| Public repository and startup instructions | Verified on `dev`. The default `main` still needs the approved integration. See the [README](../../README.md). |
+| Source, seven service Dockerfiles, GitHub Actions, Jenkinsfile and Kubernetes manifests | Present on `dev`, including [AgenticOps](../../services/agentops), [CI](../../.github/workflows/pr-checks.yml), [Jenkins delivery](../../Jenkinsfile) and [Kind manifests](../../k8s). |
+| Training data and scripts, evaluation sets, rubrics and verdict configuration | Present on `dev`. See the [training guide](../../jobs/finetune/COLAB.md), [scorer evaluation](../../eval/scorer), [calibration set](../../eval/calibration_ideas.jsonl), [rubrics](../../rubrics) and [rules](../../config/verdict_rules.yaml). |
+| Three design decision records | The existing retrieval, deterministic verdict and external egress records use the Guide ?11.1 fields. [Design records](../decisions) |
+| AI-usage log | Implementation, debugging, deployment verification and final evidence reconciliation are disclosed. Huzaima performed the conflict exercise and manual captures. [AI-usage log](../ai_usage_log.md) |
+| Task issues and PR associations | Partial. The existing links and missing associations are recorded in the [Git workflow audit](GITHUB.md#task-issue-audit). |
+| Verdict calibration and report matrices | PR #8 retained the existing rules. It agreed with 9 of 20 human labels. Zero human NO-GO and three human insufficient-evidence cases were predicted GO. There was no independent holdout. The before/after matrices are in Hamza's updated Word report for the joint review. |
+
+| Contribution | Muhammad Hamza Atif (24I-3160) | Muhammad Huzaima (24I-3014) |
+| --- | --- | --- |
+| Responsibilities | Scouts, knowledge base and retrieval, AI workflows, scorer training and evaluation, verdict calibration, UI and joint report integration | M1 gateway, M2 PostgreSQL persistence and Redis caching, M13 AgenticOps, M14 GitHub Actions, Jenkins, Kubernetes and platform security, integration verification, fine-tuned scorer deployment, manual evidence and Member 2 report preparation |
+| PRs authored | #5, #8, #9, #11, #13, #14 | #1, #2, #3, #6, #15 (isolated conflict exercise) |
+| PRs approved | #1, #2, #3, #6 | #5, #8, #9, #11, #13, #14 |
+| Approximate hours and signature | Student confirmation pending | Student confirmation pending |
+
+Huzaima authorizes evidence publication and confirms his own contribution entry. Hamza reviews the evidence PR, confirms model download access and his contribution entry, and combines the two existing reports. Both review the combined report and captioned appendix, confirm the before/after matrices, verify the ten-main-page limit, sign the contribution table, approve the final `dev` ? `main` integration and confirm assessor access before GCR submission. Combined report review, final integration and GCR submission remain pending.
+
+## Historical implementation records
+
+The entries below preserve the observations and status at each checkpoint. The final handover above supersedes their continuation instructions and pending items.
+
+<details>
+<summary>Phase 1?3 checkpoints and original observations</summary>
+
 ## Phase 3 acceptance and Hamza handoff · December 4, 2026
 
 - Publication branch `feat/member2-k8s-jenkins-24i-3014` is based on `1983de158b4a41716223d47e5fb82990d67edc91`, the approved `origin/dev` merge of PR #2. GitHub reported all 12 checks successful for `ecc2ce360b6f50c3e2466f273a6801dd8d46034a`. The original hosted evidence is in `.artifacts/member2/state/phase3-phase2-merge.json`. Phase 3 implementation commits are `96936676eb71f7679f618445a6e2ba81390119d9` for Kubernetes and `ac9a20195ac999cf7d677bcd5a8d11afcc4dbee1` for Jenkins and verification. The local publication record `.artifacts/member2/state/phase3-publication.json` records the docs commit, author, push, PR and hosted run details. [Phase 1 PR](https://github.com/m-hamza-atif/Vett/pull/1) · [Phase 2 PR](https://github.com/m-hamza-atif/Vett/pull/2)
@@ -118,7 +171,7 @@ Final cluster evidence is in `.artifacts/member2/results/phase1-platform-20dfc5b
 - The Docker build succeeded. Trivy found CVE-2026-45829 and CVE-2026-45833 against `chromadb==1.5.9`. PyPI lists 1.5.9 as its latest release and both advisories list no patched release. The KB image build removes Chroma's legacy Python server and its ASGI launcher before copying the final environment. The KB still uses the embedded persistent client and the same retrieval and Ollama configuration. CI checks the modules are absent and verifies embedded vector persistence and lookup before scanning. The scoped OpenVEX assessment records physical removal for those two CVEs and that exact package version. Other critical findings still fail the scan. [CVE-2026-45829](https://github.com/advisories/GHSA-f4j7-r4q5-qw2c) · [CVE-2026-45833](https://github.com/advisories/GHSA-36p7-vc44-83pf) · [ChromaDB release](https://pypi.org/project/chromadb/)
 - The hosted Ollama startup request exited 56 on a connection reset before the embedding pull. CI now retries startup transport errors within a fixed budget and requires a successful readiness response. The model, snapshot and quality thresholds are unchanged. A local loopback test reproduced exit 56 with the original probe and confirmed the corrected probe recovered and required HTTP success. The workflow passed Actionlint and the image check passed targeted Ruff and mypy.
 - Hamza's review scope includes `services/kb_analyst/Dockerfile`, the image assertion and the two-CVE VEX document. Preserve the service interface and existing index. The KB service source and lockfile are unchanged.
-- The KB image build and embedded Chroma check passed in `phase1-ci-repair-6fd61def`. Trivy split the Windows absolute `TRIVY_VEX` path at the workspace space and tried to open `E:\SCD`. The scanner aborted while loading VEX, before producing a report. Using the same repository-relative VEX path as hosted CI, `phase1-ci-repair-b12ee69b` resumed only the scan on the original image and exited 0. Its [local report](../../.artifacts/member2/results/phase1-ci-repair-b12ee69b/trivy.json) records both exact `chromadb==1.5.9` findings as `vulnerable_code_not_present` and has zero remaining critical findings. Both runs have persistent state and logs under `.artifacts/member2/`.
+- The KB image build and embedded Chroma check passed in `phase1-ci-repair-6fd61def`. Trivy split the Windows absolute `TRIVY_VEX` path at the workspace space and tried to open `E:\SCD`. The scanner aborted while loading VEX, before producing a report. Using the same repository-relative VEX path as hosted CI, `phase1-ci-repair-b12ee69b` resumed only the scan on the original image and exited 0. Its local report in local `.artifacts/member2/results/phase1-ci-repair-b12ee69b/trivy.json` records both exact `chromadb==1.5.9` findings as `vulnerable_code_not_present` and has zero remaining critical findings. Both runs have persistent state and logs under `.artifacts/member2/`.
 
 ## Hosted retrieval discrepancy
 
@@ -135,3 +188,5 @@ Final cluster evidence is in `.artifacts/member2/results/phase1-platform-20dfc5b
 - Phase 1 runtime needs Docker Desktop in Linux mode, Windows PowerShell, Python 3.12, uv, kubectl and an Ollama endpoint. The cluster bootstrap can install the pinned Windows x64 Kind binary when Kind is absent.
 - Follow [GitHub review and evidence](GITHUB.md) for the task issue, required checks, administrator actions, and isolated demo PRs. Huzaima takes screenshots from the [capture checklist](../screenshots/checklist.md). Capture the unresolved conflict before pushing the resolution and the failed Actions job before closing its demo PR.
 - Phase 3 requires all seven services integrated and reviewed. Preserve Hamza's verdict configuration until he supplies agreed values. Deployment measurements, Jenkins runs, human labels and signatures remain pending.
+
+</details>
