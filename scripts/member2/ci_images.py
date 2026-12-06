@@ -10,10 +10,14 @@ PHASE_TWO_TESTS = {"gateway_data": "test_gateway*.py", "agentops": "test_agentop
 
 
 def required_images(base: str) -> list[dict[str, str]]:
-    tracked_in_base = subprocess.check_output(
-        ["git", "ls-tree", "-d", "--name-only", f"{base}:services"],
-        text=True,
-    ).splitlines()
+    # The initial release base may have no services directory.
+    tracked_in_base = {
+        Path(directory).name
+        for directory in subprocess.check_output(
+            ["git", "ls-tree", "-d", "--name-only", base, "--", "services/"],
+            text=True,
+        ).splitlines()
+    }
     services = list(CORE_SERVICES)
     for service, test_pattern in PHASE_TWO_TESTS.items():
         directory = Path("services", service)
