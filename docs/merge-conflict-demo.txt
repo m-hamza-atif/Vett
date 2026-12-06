@@ -1,1 +1,1 @@
-Deployment review: platform verification required.
+Deployment review: platform and integration verification required.
