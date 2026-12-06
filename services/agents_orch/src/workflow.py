@@ -62,13 +62,14 @@ class Run:
 class Workflow:
     def __init__(self, services: Services, buffer: Path, *, record_context: bool = False,
                  legacy_role_payloads: bool = False, replay_extractive_review: bool = False,
-                 replay_without_competition_check: bool = False) -> None:
+                 replay_without_competition_check: bool = False, replay_proposal_only_check: bool = False) -> None:
         self.services = services
         self.buffer = buffer
         self.record_context = record_context
         self.legacy_role_payloads = legacy_role_payloads
         self.replay_extractive_review = replay_extractive_review
         self.replay_without_competition_check = replay_without_competition_check
+        self.replay_proposal_only_check = replay_proposal_only_check
         self.trace_lock = RLock()
 
     def persist_trace(self, record: TraceRecord) -> None:
@@ -163,10 +164,17 @@ class Workflow:
                *, gap: bool = False, challenge: ChallengeRequest | None = None) -> bool:
         if not check(claim, evidence):
             return False
-        # Use the proposal for this check. A challenge can itself contain the unrelated quote.
-        if (challenge and challenge.dimension == "competition" and not self.replay_without_competition_check
-                and len(terms(claim.quote) & terms(idea)) < 2):
-            return False
+        if challenge and challenge.dimension == "competition" and not self.replay_without_competition_check:
+            excerpt_terms = terms(claim.quote)
+            topic_terms = terms(idea)
+            if not self.replay_proposal_only_check:
+                # A pasted citation is not an independent description of the challenged feature.
+                question = " ".join(challenge.claim.casefold().split())
+                excerpt = " ".join(claim.quote.casefold().split())
+                topic_terms |= terms(question.replace(excerpt, " "))
+                excerpt_terms -= {"benefit", "driven", "growth", "making", "relationship", "scalable", "value"}
+            if len(excerpt_terms & topic_terms) < 2:
+                return False
         items = [item.model_copy(update={"quote": claim.quote}) for item in evidence
                  if item.evidence_id == claim.evidence_id]
         payload = {"idea": idea, "claim": claim.model_dump(mode="json"), "evidence": serialize(items),

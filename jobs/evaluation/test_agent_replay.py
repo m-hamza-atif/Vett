@@ -186,7 +186,7 @@ def test_challenge_objection_uses_the_cited_fact(tmp_path, monkeypatch):
 def test_competition_challenge_requires_workflow_evidence(tmp_path, monkeypatch):
     workflow = Workflow(PositiveReplay("happy"), tmp_path / "trace.jsonl")
     request = example()
-    idea = "Track conference attendee interactions and follow-up status."
+    idea = "Build a conference networking assistant."
     run = Run("validate", WorkflowRequest(profile=request.profile, idea=idea), id=request.run_id)
     marketing = "making relationship-driven growth scalable"
     capability = "Pavoot keeps attendee interactions and follow-up connected in one place."
