@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: chroma-pvc
+  namespace: idea-validator
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 3Gi}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: traces-pvc
+  namespace: idea-validator
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 2Gi}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: orch-traces-pvc
+  namespace: idea-validator
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 1Gi}

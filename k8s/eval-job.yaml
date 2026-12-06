@@ -1,0 +1,41 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vett-evaluation
+  namespace: idea-validator
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 2400
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels: {app: vett-evaluation}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: vett-workload
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: evaluation
+          image: localhost:5001/vett/evaluation:revision-required
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          command: [python, scripts/kubernetes/evaluate.py]
+          env:
+            - {name: VETT_RETRIEVAL_MIN_RECALL, value: "1.000"}
+            - {name: VETT_RETRIEVAL_MIN_MRR, value: "0.950"}
+            - {name: ANONYMIZED_TELEMETRY, value: "False"}
+            - name: OLLAMA_BASE_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: OLLAMA_BASE_URL}
+            - name: OLLAMA_EMBED_MODEL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: OLLAMA_EMBED_MODEL}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "2", memory: 1536Mi}

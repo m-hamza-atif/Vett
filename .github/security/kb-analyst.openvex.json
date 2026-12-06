@@ -1,0 +1,23 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/m-hamza-atif/Vett/blob/dev/.github/security/kb-analyst.openvex.json",
+  "author": "Vett project",
+  "timestamp": "2026-12-04T14:30:35.203Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {"name": "CVE-2026-45829"},
+      "products": [{"@id": "pkg:pypi/chromadb@1.5.9"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Applies only to the Vett kb-analyst image after verifying that the legacy Chroma Python server and its ASGI launcher are absent. The retained embedded client provides vector storage."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-45833"},
+      "products": [{"@id": "pkg:pypi/chromadb@1.5.9"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Applies only to the Vett kb-analyst image after verifying that the legacy Chroma Python server and its ASGI launcher are absent. The retained embedded client provides vector storage."
+    }
+  ]
+}

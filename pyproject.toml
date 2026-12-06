@@ -1,0 +1,36 @@
+[project]
+name = "vett"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.1",
+    "httpx>=0.29.0",
+    "pydantic>=2,<3",
+    "pyyaml>=6.0.4",
+    "uvicorn>=0.55.0",
+]
+
+[dependency-groups]
+kb = ["chromadb>=1.5.9"]
+scouts = ["beautifulsoup4>=4.15.0", "protego>=0.7.0"]
+dev = [
+    "mypy==1.15.0",
+    "pytest==8.3.5",
+    "ruff==0.11.8",
+    "types-pyyaml>=6.0.12.20261122",
+]
+ui = [
+    "streamlit>=1.68.0",
+]
+data = ["psycopg[binary]>=3.2,<4"]
+gateway = ["pyjwt>=2.10,<3", "redis>=6,<8"]
+retrieval-cache = ["redis>=6,<8"]
+
+[tool.uv]
+default-groups = ["dev", "kb", "scouts", "ui", "data", "gateway", "retrieval-cache"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.mypy]
+explicit_package_bases = true

@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agents-orch
+  namespace: idea-validator
+  labels: {app: agents-orch}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 300
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: agents-orch}
+  template:
+    metadata:
+      labels: {app: agents-orch}
+    spec:
+      serviceAccountName: vett-workload
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: agents-orch
+          image: localhost:5001/vett/agents-orch:revision-required
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - name: KB_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: KB_URL}
+            - name: SCORER_VERDICT_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: SCORER_VERDICT_URL}
+            - name: AGENTOPS_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: AGENTOPS_URL}
+            - name: OLLAMA_BASE_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: OLLAMA_BASE_URL}
+            - name: OLLAMA_MODEL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: OLLAMA_MODEL}
+            - name: OLLAMA_EMBED_MODEL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: OLLAMA_EMBED_MODEL}
+            - name: VETT_CACHE_REVISION
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: VETT_CACHE_REVISION}
+            - name: VETT_RUBRIC_VERSION
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: VETT_RUBRIC_VERSION}
+            - name: SCOUTS_URL
+              valueFrom:
+                configMapKeyRef: {name: vett-runtime, key: SCOUTS_URL}
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef: {name: vett-redis, key: REDIS_URL}
+            - name: AGENTOPS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: vett-agentops-writer, key: AGENTOPS_TOKEN}
+            - name: TRACE_BUFFER_PATH
+              value: "/app/data/traces/fallback.jsonl"
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 9
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 750m, memory: 512Mi}
+          volumeMounts:
+            - {name: fallback, mountPath: /app/data}
+      volumes:
+        - name: fallback
+          persistentVolumeClaim: {claimName: orch-traces-pvc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agents-orch
+  namespace: idea-validator
+  labels: {app: agents-orch}
+spec:
+  type: ClusterIP
+  selector: {app: agents-orch}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

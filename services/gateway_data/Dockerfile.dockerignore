@@ -1,0 +1,14 @@
+**
+!pyproject.toml
+!uv.lock
+!schemas/
+!schemas/*.py
+!services/
+!services/data_store/
+!services/data_store/src/
+!services/data_store/src/*.py
+!services/data_store/migrations/
+!services/data_store/migrations/*.sql
+!services/gateway_data/
+!services/gateway_data/src/
+!services/gateway_data/src/*.py

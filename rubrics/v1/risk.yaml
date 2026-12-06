@@ -1,0 +1,43 @@
+dimension: risk
+version: v1
+scale: 0-5
+anchors:
+  0: Confirmed legal or safety blocker.
+  1: Severe exposure with no plausible mitigation established.
+  2: Material privacy or platform risk with untested mitigation.
+  3: Known risks have feasible mitigations and owners.
+  4: Minor residual risks with concrete controls.
+  5: Evidence indicates negligible legal, safety, privacy and dependency risks.
+example:
+  score: 3
+  reason: Calendar metadata requires access controls and an explicit retention policy.
+worked_examples:
+- input: The only proposed data access requires permission that has been denied, and
+    no lawful substitute serves the core workflow.
+  expected:
+    score: 0
+    reason: Confirmed legal or safety blocker.
+- input: Confidential content is exposed to other teams and the proposed architecture
+    offers no plausible control.
+  expected:
+    score: 1
+    reason: Severe exposure with no plausible mitigation established.
+- input: The prototype relies on sensitive metadata and a revocable integration. Controls
+    remain untested.
+  expected:
+    score: 2
+    reason: Material privacy or platform risk with untested mitigation.
+- input: The team has documented access and dependency risks, assigned owners and
+    identified feasible mitigations.
+  expected:
+    score: 3
+    reason: Known risks have feasible mitigations and owners.
+- input: Tested permission controls and backups leave only a minor availability risk.
+  expected:
+    score: 4
+    reason: Minor residual risks with concrete controls.
+- input: The reviewed prototype uses authorized public data with no personal records
+    or externally revocable dependencies.
+  expected:
+    score: 5
+    reason: Evidence indicates negligible legal, safety, privacy and dependency risks.

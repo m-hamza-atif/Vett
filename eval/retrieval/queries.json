@@ -1,0 +1,22 @@
+[
+  {"query":"Airbnb short term home rentals from local hosts", "name":"Airbnb"},
+  {"query":"Stripe payments infrastructure online checkout API", "name":"Stripe"},
+  {"query":"Dropbox synchronization and cloud file sharing", "name":"Dropbox"},
+  {"query":"DoorDash local restaurant delivery marketplace", "name":"DoorDash"},
+  {"query":"Instacart grocery shopping and same day delivery", "name":"Instacart"},
+  {"query":"Coinbase cryptocurrency exchange and wallet", "name":"Coinbase"},
+  {"query":"GitLab integrated DevOps platform and git repositories", "name":"GitLab"},
+  {"query":"Zapier automate tasks between SaaS applications", "name":"Zapier"},
+  {"query":"Streamlit build interactive data applications in Python", "name":"streamlit"},
+  {"query":"Grafana dashboard for monitoring metrics and logs", "name":"grafana"},
+  {"query":"Deel global payroll international contractors", "name":"Deel"},
+  {"query":"Brex corporate credit cards and spend management", "name":"Brex"},
+  {"query":"Fivetran automated data connectors and warehouse pipelines", "name":"Fivetran"},
+  {"query":"D3 JavaScript data-driven visualizations", "name":"d3"},
+  {"query":"Rippling employee payroll benefits identity and devices", "name":"Rippling"},
+  {"query":"Webflow visual website building without code", "name":"Webflow"},
+  {"query":"Heroku deploy web applications managed cloud platform", "name":"Heroku"},
+  {"query":"self-hosted Docker image registry with simple account setup", "name":"Self-hosted Docker image registry. One container, two simple accounts"},
+  {"query":"Matplotlib Python plotting and scientific figures library", "name":"matplotlib"},
+  {"query":"Algolia hosted search for applications and ecommerce", "name":"Algolia"}
+]
